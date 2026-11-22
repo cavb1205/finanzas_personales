@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
-import { revalidatePath } from "next/cache";
+import { revalidatePath, revalidateTag } from "next/cache";
 import { verifyToken } from "@/lib/auth";
+import { SHEETS_CACHE_TAG } from "@/lib/sheets";
 
 const REVALIDATABLE_PATHS = [
   "/",
@@ -9,6 +10,8 @@ const REVALIDATABLE_PATHS = [
   "/prestamos",
   "/busetas",
   "/portafolio",
+  "/inmueble",
+  "/cuadre-caja",
 ] as const;
 
 export async function POST(request: NextRequest) {
@@ -32,11 +35,13 @@ export async function POST(request: NextRequest) {
           { status: 400 }
         );
       }
+      revalidateTag(SHEETS_CACHE_TAG, { expire: 0 });
       revalidatePath(path);
       return NextResponse.json({ revalidated: [path] });
     }
 
     // No path specified — revalidate all
+    revalidateTag(SHEETS_CACHE_TAG, { expire: 0 });
     for (const p of REVALIDATABLE_PATHS) {
       revalidatePath(p);
     }

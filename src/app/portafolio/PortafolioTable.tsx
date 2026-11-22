@@ -55,10 +55,6 @@ export default function PortafolioTable({
   onDelete?: (e: InvestmentEntry) => void;
 }) {
   const hasActions = Boolean(onEdit || onDelete);
-  if (entries.length === 0) {
-    return <EmptyState title="Sin posiciones" description="No hay entradas de portafolio registradas." />;
-  }
-
   const [filterEtf, setFilterEtf] = useState<string>("all");
   const handleEtfChange = (value: string | null) =>
     setFilterEtf(value ?? "all");
@@ -68,6 +64,10 @@ export default function PortafolioTable({
     filterEtf === "all" ? entries : entries.filter((e) => e.etf === filterEtf);
 
   const { page, totalPages, paginated, goTo } = usePagination(filtered, 20);
+
+  if (entries.length === 0) {
+    return <EmptyState title="Sin posiciones" description="No hay entradas de portafolio registradas." />;
+  }
 
   return (
     <div className="space-y-4">

@@ -1,20 +1,33 @@
-import { NextResponse } from "next/server";
-import type { NextRequest } from "next/server";
+import { NextRequest, NextResponse } from "next/server";
 
 const COOKIE_NAME = "micaja_auth";
+
+const PUBLIC_PATHS = [
+  "/login",
+  "/api/auth",
+  "/api/revalidate",
+  "/api/prices",
+  "/api/price-history",
+  // n8n authenticates this machine-to-machine endpoint with its own bearer token.
+  "/api/integrations/busetas",
+  // Read-only agent API (Jarvis via n8n): GET only, own bearer token (MICAJA_AGENT_TOKEN).
+  "/api/agent/",
+];
 
 export function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
 
-  // Allow login page and auth API through
-  if (pathname === "/login" || pathname.startsWith("/api/auth")) {
+  if (PUBLIC_PATHS.some((path) => pathname.startsWith(path))) {
     return NextResponse.next();
   }
 
-  // Check auth cookie
-  const cookie = request.cookies.get(COOKIE_NAME);
-  if (cookie?.value !== "authenticated") {
-    const loginUrl = new URL("/login", request.url);
+  const expectedToken = process.env.MICAJA_AUTH_TOKEN;
+  const isAuthenticated = Boolean(expectedToken) &&
+    request.cookies.get(COOKIE_NAME)?.value === expectedToken;
+
+  if (!isAuthenticated) {
+    const loginUrl = new URL("/login", request.nextUrl);
+    loginUrl.searchParams.set("from", pathname);
     return NextResponse.redirect(loginUrl);
   }
 
@@ -23,6 +36,6 @@ export function proxy(request: NextRequest) {
 
 export const config = {
   matcher: [
-    "/((?!_next/static|_next/image|favicon.ico).*)",
+    "/((?!_next/static|_next/image|favicon.ico|icon.svg|manifest.json).*)",
   ],
 };

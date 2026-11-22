@@ -2,8 +2,9 @@ import { NextRequest, NextResponse } from "next/server";
 import { checkAuth, unauthorizedResponse } from "@/lib/auth";
 import { portafolioSchema, mutationRequestSchema } from "@/lib/schemas";
 import { appendRow, updateRow, deleteRow, verifyRow } from "@/lib/sheets-write";
-import { revalidatePath } from "next/cache";
+import { revalidatePath, revalidateTag } from "next/cache";
 import { z } from "zod";
+import { SHEETS_CACHE_TAG } from "@/lib/sheets";
 
 const SHEET = "PORTAFOLIO";
 
@@ -19,6 +20,7 @@ function portafolioToRow(d: z.infer<typeof portafolioSchema>): string[] {
 }
 
 function revalidate() {
+  revalidateTag(SHEETS_CACHE_TAG, { expire: 0 });
   revalidatePath("/portafolio");
   revalidatePath("/");
   revalidatePath("/resumen");

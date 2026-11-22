@@ -1,22 +1,57 @@
 "use client";
 
 import { useState } from "react";
+import dynamic from "next/dynamic";
+import { usePathname, useRouter } from "next/navigation";
 import { FiPlus } from "react-icons/fi";
-import QuickAddDrawer from "@/components/QuickAddDrawer";
+
+const QuickAddDrawer = dynamic(
+  () => import("@/components/QuickAddDrawer"),
+  { ssr: false }
+);
+
+const CajaChileTransactionDrawer = dynamic(
+  () => import("@/app/caja-chile/CajaChileTransactionDrawer"),
+  { ssr: false }
+);
 
 export default function GlobalFab() {
-  const [open, setOpen] = useState(false);
+  const [quickAddOpen, setQuickAddOpen] = useState(false);
+  const [cajaChileOpen, setCajaChileOpen] = useState(false);
+  const pathname = usePathname();
+  const router = useRouter();
+  const isDashboard = pathname === "/";
+
+  const isCajaChile = pathname === "/caja-chile";
+
+  // Every other module exposes its own contextual action (Nuevo viaje, Nueva
+  // operación, Registrar pago, etc.). Caja Chile keeps a direct shortcut here
+  // because its primary button lives inside the Transacciones tab.
+  if (!isDashboard && !isCajaChile) return null;
 
   return (
     <>
       <button
-        onClick={() => setOpen(true)}
-        aria-label="Registrar nuevo movimiento"
-        className="fixed bottom-6 right-6 z-40 flex h-14 w-14 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-lg transition-transform active:scale-95 hover:brightness-110"
+        onClick={() => (isCajaChile ? setCajaChileOpen(true) : setQuickAddOpen(true))}
+        aria-label={isCajaChile ? "Registrar movimiento en Caja Chile" : "Registrar un movimiento"}
+        title={isCajaChile ? "Registrar movimiento en Caja Chile" : "Registrar un movimiento"}
+        className="fixed bottom-20 right-4 z-40 flex h-12 items-center gap-2 rounded-2xl bg-primary px-4 text-primary-foreground shadow-xl shadow-primary/20 transition-all hover:-translate-y-0.5 hover:brightness-110 active:scale-95 md:bottom-8 md:right-8"
       >
-        <FiPlus size={24} />
+        <FiPlus size={20} aria-hidden="true" />
+        <span className="text-sm font-semibold">Agregar</span>
       </button>
-      <QuickAddDrawer open={open} onOpenChange={setOpen} />
+      {!isCajaChile && (
+        <QuickAddDrawer
+          open={quickAddOpen}
+          onOpenChange={setQuickAddOpen}
+          onSelectCajaChile={() => setCajaChileOpen(true)}
+        />
+      )}
+      <CajaChileTransactionDrawer
+        open={cajaChileOpen}
+        onOpenChange={setCajaChileOpen}
+        onSuccess={() => router.refresh()}
+      />
     </>
   );
 }

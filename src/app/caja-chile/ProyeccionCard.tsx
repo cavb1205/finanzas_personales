@@ -47,7 +47,7 @@ export default function ProyeccionCard({ summary, currentMonthKey }: Props) {
           <div className="flex items-center gap-2">
             <FiTarget className="text-amber-400" size={16} />
             <p className="text-sm font-semibold text-amber-400">
-              Proyección fin de mes
+              Proyección de flujo al cierre
             </p>
           </div>
           <div className="flex items-center gap-3 text-xs text-muted-foreground">
@@ -98,6 +98,7 @@ export default function ProyeccionCard({ summary, currentMonthKey }: Props) {
             </p>
           </div>
         </div>
+        <p className="mt-4 text-xs leading-5 text-muted-foreground">Estimación basada en el ritmo registrado hasta hoy. Mide el flujo mensual; no equivale a saldo bancario ni efectivo prestable.</p>
       </CardContent>
     </Card>
   );

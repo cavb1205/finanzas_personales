@@ -24,6 +24,14 @@ interface Props {
   currency?: "CLP" | "COP";
 }
 
+function getAccumulatedBalances(summary: MonthlySummary[]): number[] {
+  let total = 0;
+  return summary.map((month) => {
+    total += month.saldo;
+    return total;
+  });
+}
+
 export default function SaldoAcumuladoChart({ summary, currency = "CLP" }: Props) {
   const { resolvedTheme } = useTheme();
   const ct = getChartTheme(resolvedTheme !== "light");
@@ -31,11 +39,7 @@ export default function SaldoAcumuladoChart({ summary, currency = "CLP" }: Props
 
   if (summary.length === 0) return null;
 
-  let acum = 0;
-  const acumulados = summary.map((m) => {
-    acum += m.saldo;
-    return acum;
-  });
+  const acumulados = getAccumulatedBalances(summary);
 
   const isPositive = acumulados[acumulados.length - 1] >= 0;
 

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useMemo } from "react";
+import { useDeferredValue, useMemo, useState, useTransition } from "react";
 import type { Transaction } from "@/lib/sheets";
 import { formatCLP, formatCOP } from "@/lib/format";
 import { Input } from "@/components/ui/input";
@@ -28,6 +28,7 @@ interface Props {
   pageSize?: number;
   onEdit?: (tx: Transaction) => void;
   onDelete?: (tx: Transaction) => void;
+  showWallet?: boolean;
 }
 
 /** Normalize category for comparison and display: lowercase + strip accents */
@@ -73,11 +74,16 @@ export default function TransactionTable({
   pageSize = 15,
   onEdit,
   onDelete,
+  showWallet = false,
 }: Props) {
   const hasActions = Boolean(onEdit || onDelete);
   const [search, setSearch] = useState("");
   const [categoryFilter, setCategoryFilter] = useState("all");
   const [monthFilter, setMonthFilter] = useState("all");
+  const [scopeFilter, setScopeFilter] = useState("all");
+  const [recurringFilter, setRecurringFilter] = useState("all");
+  const deferredSearch = useDeferredValue(search);
+  const [isFiltering, startTransition] = useTransition();
 
   const format = currency === "CLP" ? formatCLP : formatCOP;
 
@@ -104,15 +110,17 @@ export default function TransactionTable({
   const filtered = useMemo(
     () => transactions.filter((t) => {
       const matchesText =
-        t.descripcion.toLowerCase().includes(search.toLowerCase()) ||
-        t.fecha.includes(search);
+        t.descripcion.toLowerCase().includes(deferredSearch.toLowerCase()) ||
+        t.fecha.includes(deferredSearch);
       const matchesCategory =
         categoryFilter === "all" || normCat(t.categoria) === categoryFilter;
       const matchesMonth =
         monthFilter === "all" || toMonthKey(t.fecha) === monthFilter;
-      return matchesText && matchesCategory && matchesMonth;
+      const matchesScope = scopeFilter === "all" || (t.moneyScope ?? "personal") === scopeFilter;
+      const matchesRecurring = recurringFilter === "all" || (recurringFilter === "yes" ? t.isRecurring === true : !t.isRecurring);
+      return matchesText && matchesCategory && matchesMonth && matchesScope && matchesRecurring;
     }),
-    [transactions, search, categoryFilter, monthFilter]
+    [transactions, deferredSearch, categoryFilter, monthFilter, scopeFilter, recurringFilter]
   );
 
   const { page, totalPages, paginated, goTo } = usePagination(filtered, pageSize);
@@ -128,10 +136,18 @@ export default function TransactionTable({
         <Input
           placeholder="Buscar descripción o fecha..."
           value={search}
-          onChange={(e) => { setSearch(e.target.value); goTo(1); }}
+          onChange={(e) => {
+            setSearch(e.target.value);
+            startTransition(() => goTo(1));
+          }}
           className="sm:max-w-xs"
         />
-        <Select value={monthFilter} onValueChange={(v) => { if (v) { setMonthFilter(v); goTo(1); } }}>
+        <Select value={monthFilter} onValueChange={(v) => {
+          if (v) startTransition(() => {
+            setMonthFilter(v);
+            goTo(1);
+          });
+        }}>
           <SelectTrigger className="w-full sm:w-44">
             <SelectValue placeholder="Mes" />
           </SelectTrigger>
@@ -142,7 +158,12 @@ export default function TransactionTable({
             ))}
           </SelectContent>
         </Select>
-        <Select value={categoryFilter} onValueChange={(v) => { if (v) { setCategoryFilter(v); goTo(1); } }}>
+        <Select value={categoryFilter} onValueChange={(v) => {
+          if (v) startTransition(() => {
+            setCategoryFilter(v);
+            goTo(1);
+          });
+        }}>
           <SelectTrigger className="w-full sm:w-44">
             <SelectValue placeholder="Categoría" />
           </SelectTrigger>
@@ -155,9 +176,26 @@ export default function TransactionTable({
             ))}
           </SelectContent>
         </Select>
-        {(monthFilter !== "all" || categoryFilter !== "all" || search) && (
+        <Select value={scopeFilter} onValueChange={(v) => v && startTransition(() => { setScopeFilter(v); goTo(1); })}>
+          <SelectTrigger className="w-full sm:w-36"><SelectValue placeholder="Ámbito" /></SelectTrigger>
+          <SelectContent><SelectItem value="all">Todos ámbitos</SelectItem><SelectItem value="personal">Personal</SelectItem><SelectItem value="work">Trabajo</SelectItem><SelectItem value="shared">Compartido</SelectItem></SelectContent>
+        </Select>
+        <Select value={recurringFilter} onValueChange={(v) => v && startTransition(() => { setRecurringFilter(v); goTo(1); })}>
+          <SelectTrigger className="w-full sm:w-36"><SelectValue placeholder="Recurrente" /></SelectTrigger>
+          <SelectContent><SelectItem value="all">Todos</SelectItem><SelectItem value="yes">Recurrentes</SelectItem><SelectItem value="no">No recurrentes</SelectItem></SelectContent>
+        </Select>
+        {(monthFilter !== "all" || categoryFilter !== "all" || scopeFilter !== "all" || recurringFilter !== "all" || search) && (
           <button
-            onClick={() => { setSearch(""); setCategoryFilter("all"); setMonthFilter("all"); goTo(1); }}
+            onClick={() => {
+              setSearch("");
+              startTransition(() => {
+                setCategoryFilter("all");
+                setMonthFilter("all");
+                setScopeFilter("all");
+                setRecurringFilter("all");
+                goTo(1);
+              });
+            }}
             className="text-xs text-muted-foreground hover:text-foreground underline underline-offset-2 self-center"
           >
             Limpiar filtros
@@ -169,6 +207,7 @@ export default function TransactionTable({
       <p className="text-xs text-muted-foreground">
         {filtered.length} transacci{filtered.length === 1 ? "ón" : "ones"}
         {filtered.length !== transactions.length && ` de ${transactions.length}`}
+        {isFiltering && " · actualizando…"}
       </p>
 
       {/* Table */}
@@ -179,6 +218,7 @@ export default function TransactionTable({
               <TableHead className="whitespace-nowrap">Fecha</TableHead>
               <TableHead className="hidden sm:table-cell">Categoría</TableHead>
               <TableHead>Descripción</TableHead>
+              {showWallet && <TableHead className="hidden md:table-cell">Cuenta</TableHead>}
               <TableHead className="text-right">Ingreso</TableHead>
               <TableHead className="text-right">Gasto</TableHead>
               {hasActions && <TableHead className="w-8" />}
@@ -187,7 +227,7 @@ export default function TransactionTable({
           <TableBody>
             {paginated.length === 0 ? (
               <TableRow>
-                <TableCell colSpan={hasActions ? 6 : 5} className="py-0">
+                <TableCell colSpan={(hasActions ? 6 : 5) + (showWallet ? 1 : 0)} className="py-0">
                   <EmptyState
                     title="Sin resultados"
                     description="Ninguna transacción coincide con los filtros aplicados."
@@ -217,7 +257,17 @@ export default function TransactionTable({
                     )}>
                       {t.categoria}
                     </span>
+                    {showWallet && (
+                      <span className="md:hidden ml-1 inline-flex items-center rounded-full border border-sky-500/20 bg-sky-500/10 px-1.5 py-0.5 text-xs font-medium text-sky-700 dark:text-sky-300">
+                        {t.walletName ?? (t.walletType === "cash" ? "Efectivo" : t.walletType === "bank" ? "Banco" : "Sin cuenta")}
+                      </span>
+                    )}
                   </TableCell>
+                  {showWallet && (
+                    <TableCell className="hidden md:table-cell text-xs text-muted-foreground whitespace-nowrap">
+                      {t.walletName ?? (t.walletType === "cash" ? "Efectivo" : t.walletType === "bank" ? "Cuenta bancaria" : "Sin cuenta")}
+                    </TableCell>
+                  )}
                   <TableCell className="text-right font-mono text-xs text-emerald-400 whitespace-nowrap">
                     {t.ingreso > 0 ? format(t.ingreso) : ""}
                   </TableCell>
@@ -227,7 +277,10 @@ export default function TransactionTable({
                   {hasActions && (
                     <TableCell className="p-1">
                       <DropdownMenu>
-                        <DropdownMenuTrigger className="flex h-7 w-7 items-center justify-center rounded hover:bg-muted text-muted-foreground hover:text-foreground transition-colors">
+                        <DropdownMenuTrigger
+                          aria-label={`Acciones para ${t.descripcion || "movimiento"}`}
+                          className="flex h-7 w-7 items-center justify-center rounded hover:bg-muted text-muted-foreground hover:text-foreground transition-colors"
+                        >
                           <FiMoreVertical size={14} />
                         </DropdownMenuTrigger>
                         <DropdownMenuContent align="end">

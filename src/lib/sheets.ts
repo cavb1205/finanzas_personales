@@ -1,4 +1,12 @@
 import { google } from "googleapis";
+import { unstable_cache } from "next/cache";
+import { FINANCE_DATA_CACHE_TAG } from "@/lib/finance/cache";
+import type { CashTransaction, MonthlySummary } from "@/lib/finance/types";
+
+export type Transaction = CashTransaction;
+export type { MonthlySummary } from "@/lib/finance/types";
+
+const SHEETS_CACHE_TAG = "google-sheets";
 
 function getSheets() {
   const auth = new google.auth.GoogleAuth({
@@ -11,7 +19,8 @@ function getSheets() {
   return google.sheets({ version: "v4", auth });
 }
 
-export async function getSheetData(sheetName: string, range?: string) {
+const getCachedSheetData = unstable_cache(
+  async (sheetName: string, range?: string) => {
   const SHEET_ID = process.env.GOOGLE_SHEET_ID;
   if (!SHEET_ID) throw new Error("GOOGLE_SHEET_ID env var is not set");
   const sheets = getSheets();
@@ -21,28 +30,18 @@ export async function getSheetData(sheetName: string, range?: string) {
     range: fullRange,
   });
   return response.data.values || [];
+  },
+  ["google-sheets-data"],
+  { revalidate: 300, tags: [SHEETS_CACHE_TAG, FINANCE_DATA_CACHE_TAG] }
+);
+
+export async function getSheetData(sheetName: string, range?: string) {
+  return getCachedSheetData(sheetName, range);
 }
+
+export { SHEETS_CACHE_TAG };
 
 // --- Interfaces ---
-
-export interface Transaction {
-  fecha: string;
-  categoria: string;
-  descripcion: string;
-  ingreso: number;
-  gasto: number;
-  /** Row index in the sheet (1-based, matching sheets-write rowIndex param). Present when loaded for CRUD. */
-  rowIndex?: number;
-  /** Raw string values from the sheet row, used for fingerprinting. Present when loaded for CRUD. */
-  rawRow?: string[];
-}
-
-export interface MonthlySummary {
-  month: string;
-  ingresos: number;
-  gastos: number;
-  saldo: number;
-}
 
 export interface Prestamo {
   fecha: string;
@@ -621,11 +620,10 @@ export async function getCuadreCaja(): Promise<{
   const terminales: { nombre: string; sistema: number; caja: number }[] = [];
   const cuentas: { nombre: string; saldo: number; deuda: number }[] = [];
   let totalTerminales = 0;
-  let totalCuentas = 0;
-  let saldoFavor = 0;
+  const totalCuentas = 0;
+  const saldoFavor = 0;
 
   // Terminales: rows 20-22 (indices), cols A-C
-  const terminalNames = ["Kiara", "TyC", "JOHAN"];
   for (let i = 20; i <= 22 && i < rows.length; i++) {
     const row = rows[i];
     if (row[0]) {

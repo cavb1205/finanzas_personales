@@ -4,7 +4,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import TransactionTable from "@/components/TransactionTable";
-import TransactionDrawer from "@/components/TransactionDrawer";
+import CajaChileTransactionDrawer from "./CajaChileTransactionDrawer";
 import {
   Dialog,
   DialogContent,
@@ -14,13 +14,16 @@ import {
   DialogFooter,
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
+import { FiPlus } from "react-icons/fi";
 import ExportCsvButton from "@/components/ExportCsvButton";
 import type { Transaction } from "@/lib/sheets";
+import type { CajaChileCategory } from "@/lib/finance/caja-chile-categories";
 import { rowFingerprint } from "@/lib/utils";
 
 interface Props {
   transactions: Transaction[];
   currency: "CLP" | "COP";
+  categories?: CajaChileCategory[];
 }
 
 const API = "/api/transactions/caja-chile";
@@ -35,7 +38,7 @@ function txFingerprint(t: Transaction): string {
   ]);
 }
 
-export default function CajaChileCrud({ transactions, currency }: Props) {
+export default function CajaChileCrud({ transactions, currency, categories }: Props) {
   const router = useRouter();
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [editTx, setEditTx] = useState<Transaction | undefined>();
@@ -80,9 +83,15 @@ export default function CajaChileCrud({ transactions, currency }: Props) {
 
   return (
     <div className="space-y-3">
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 className="text-lg font-semibold">Transacciones</h2>
-        <ExportCsvButton transactions={transactions} filename="caja-chile" />
+        <div className="flex items-center gap-2">
+          <ExportCsvButton transactions={transactions} filename="caja-chile" />
+          <Button onClick={() => setDrawerOpen(true)} className="min-h-10">
+            <FiPlus aria-hidden="true" className="mr-2" size={16} />
+            Registrar
+          </Button>
+        </div>
       </div>
 
       <TransactionTable
@@ -92,12 +101,11 @@ export default function CajaChileCrud({ transactions, currency }: Props) {
         onDelete={(tx) => setDeleteTx(tx)}
       />
 
-      <TransactionDrawer
+      <CajaChileTransactionDrawer
         open={drawerOpen}
         onOpenChange={handleDrawerClose}
-        currency={currency}
-        apiPath={API}
         editRow={editTx ? { ...editTx, rowIndex: editTx.rowIndex ?? 0 } : undefined}
+        categories={categories}
         onSuccess={() => router.refresh()}
       />
 

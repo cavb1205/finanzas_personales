@@ -27,23 +27,35 @@ const PERIODS = [
 const TICKERS = ["GOOG", "BTC"];
 
 interface Point { date: string; price: number }
+interface PriceHistoryResult { key: string; points: Point[] }
 
 export default function PriceHistoryChart() {
   const { resolvedTheme } = useTheme();
   const ct = getChartTheme(resolvedTheme !== "light");
   const [ticker, setTicker] = useState("GOOG");
   const [period, setPeriod] = useState("30d");
-  const [points, setPoints] = useState<Point[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [result, setResult] = useState<PriceHistoryResult | null>(null);
+  const requestKey = `${ticker}:${period}`;
 
   useEffect(() => {
-    setLoading(true);
+    let cancelled = false;
+
     fetch(`/api/price-history?ticker=${ticker}&period=${period}`)
       .then((r) => r.json())
-      .then((data) => setPoints(data.points ?? []))
-      .catch(() => setPoints([]))
-      .finally(() => setLoading(false));
-  }, [ticker, period]);
+      .then((data) => {
+        if (!cancelled) setResult({ key: requestKey, points: data.points ?? [] });
+      })
+      .catch(() => {
+        if (!cancelled) setResult({ key: requestKey, points: [] });
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [ticker, period, requestKey]);
+
+  const loading = result?.key !== requestKey;
+  const points = loading ? [] : result.points;
 
   const isUp =
     points.length >= 2

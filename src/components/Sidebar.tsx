@@ -2,119 +2,219 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useState } from "react";
-import { Button } from "@/components/ui/button";
-import { Separator } from "@/components/ui/separator";
+import { useEffect, useState } from "react";
 import { cn } from "@/lib/utils";
 import SyncIndicator from "@/components/SyncIndicator";
 import ThemeToggle from "@/components/ThemeToggle";
 import {
-  FiHome,
-  FiDollarSign,
-  FiGlobe,
-  FiTrendingUp,
-  FiUsers,
-  FiTarget,
-  FiTruck,
-  FiMenu,
-  FiX,
+  FiActivity,
   FiBarChart2,
   FiBox,
+  FiDollarSign,
+  FiGlobe,
+  FiHome,
+  FiLogOut,
+  FiShield,
+  FiTrendingUp,
+  FiTruck,
+  FiUsers,
+  FiX,
 } from "react-icons/fi";
+import type { IconType } from "react-icons";
 
-const navItems = [
-  { href: "/", label: "Dashboard", icon: FiHome },
-  { href: "/resumen", label: "Resumen Ejecutivo", icon: FiBarChart2 },
-  { href: "/caja-chile", label: "Caja Chile", icon: FiDollarSign },
-  { href: "/caja-colombia", label: "Caja Colombia", icon: FiGlobe },
-  { href: "/cuadre-caja", label: "Cuadre de Caja", icon: FiBox },
-  { href: "/portafolio", label: "Portafolio", icon: FiTrendingUp },
-  { href: "/prestamos", label: "Préstamos", icon: FiUsers },
-  { href: "/metas", label: "Metas", icon: FiTarget },
-  { href: "/busetas", label: "Busetas", icon: FiTruck },
+type NavItem = {
+  href: string;
+  label: string;
+  description: string;
+  icon: IconType;
+};
+
+type NavSection = {
+  label: string;
+  items: NavItem[];
+};
+
+const navSections: NavSection[] = [
+  {
+    label: "Panorama",
+    items: [
+      { href: "/", label: "Inicio", description: "Vista general", icon: FiHome },
+    ],
+  },
+  {
+    label: "Operación diaria",
+    items: [
+      { href: "/caja-chile", label: "Caja Chile", description: "Ingresos y gastos", icon: FiDollarSign },
+      { href: "/caja-colombia", label: "Caja Colombia", description: "Disponible en COP", icon: FiGlobe },
+      { href: "/cuadre-caja", label: "Cuadre de Caja", description: "Saldos para prestar", icon: FiBox },
+      { href: "/busetas", label: "Busetas", description: "Control de recaudos", icon: FiTruck },
+    ],
+  },
+  {
+    label: "Patrimonio y planes",
+    items: [
+      { href: "/portafolio", label: "Portafolio", description: "Activos e inversiones", icon: FiTrendingUp },
+      { href: "/prestamos", label: "Préstamos", description: "Saldos por cobrar", icon: FiUsers },
+      { href: "/inmueble", label: "Inmueble", description: "Plan Fortezza", icon: FiBarChart2 },
+    ],
+  },
 ];
+
+function isActivePath(pathname: string, href: string) {
+  return href === "/"
+    ? pathname === "/"
+    : pathname === href || pathname.startsWith(`${href}/`);
+}
 
 export default function Sidebar() {
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
+  const [loggingOut, setLoggingOut] = useState(false);
+
+  useEffect(() => {
+    function handleToggle() {
+      setOpen((previous) => !previous);
+    }
+
+    function handleEscape(event: KeyboardEvent) {
+      if (event.key === "Escape") setOpen(false);
+    }
+
+    window.addEventListener("toggle-sidebar", handleToggle);
+    window.addEventListener("keydown", handleEscape);
+    return () => {
+      window.removeEventListener("toggle-sidebar", handleToggle);
+      window.removeEventListener("keydown", handleEscape);
+    };
+  }, []);
+
+  useEffect(() => {
+    document.body.style.overflow = open ? "hidden" : "";
+    return () => {
+      document.body.style.overflow = "";
+    };
+  }, [open]);
+
+  useEffect(() => {
+    setOpen(false);
+  }, [pathname]);
+
+  async function handleLogout() {
+    setLoggingOut(true);
+    try {
+      await fetch("/api/auth", { method: "DELETE" });
+    } finally {
+      window.location.assign("/login");
+    }
+  }
 
   return (
     <>
-      {/* Mobile toggle */}
-      <Button
-        variant="ghost"
-        size="icon"
-        onClick={() => setOpen(!open)}
-        className="fixed top-4 left-4 z-50 md:hidden bg-card border border-border"
-      >
-        {open ? <FiX size={18} /> : <FiMenu size={18} />}
-      </Button>
-
-      {/* Overlay */}
       {open && (
-        <div
-          className="fixed inset-0 z-30 bg-black/60 md:hidden"
+        <button
+          type="button"
+          className="fixed inset-0 z-40 cursor-default bg-slate-950/60 backdrop-blur-[2px] md:hidden"
           onClick={() => setOpen(false)}
+          aria-label="Cerrar menú"
         />
       )}
 
-      {/* Sidebar */}
       <aside
+        id="primary-navigation"
+        role="navigation"
+        aria-label="Menú principal"
         className={cn(
-          "fixed left-0 top-0 z-40 h-full w-64 bg-sidebar text-sidebar-foreground border-r border-sidebar-border transition-transform duration-200",
-          open ? "translate-x-0" : "-translate-x-full md:translate-x-0"
+          "fixed inset-y-0 left-0 z-50 flex w-[min(19rem,88vw)] flex-col border-r border-sidebar-border bg-sidebar text-sidebar-foreground shadow-2xl shadow-slate-950/10",
+          "transition-transform duration-300 ease-out md:z-40 md:w-72 md:translate-x-0 md:shadow-none",
+          open ? "translate-x-0" : "-translate-x-full md:translate-x-0",
         )}
       >
-        {/* Logo */}
-        <div className="flex h-16 items-center gap-3 px-6">
-          <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-sidebar-primary">
-            <FiDollarSign size={16} className="text-sidebar-primary-foreground" />
-          </div>
-          <span className="text-xl font-bold tracking-tight">MiCaja</span>
+        <div className="flex h-[4.5rem] items-center justify-between border-b border-sidebar-border/80 px-5">
+          <Link href="/" className="flex items-center gap-3 rounded-xl outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring">
+            <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-emerald-400 text-slate-950 shadow-lg shadow-emerald-950/20">
+              <FiActivity size={18} strokeWidth={2.5} aria-hidden="true" />
+            </span>
+            <span className="min-w-0">
+              <span className="block text-[1.1rem] font-bold tracking-tight">MiCaja</span>
+              <span className="block text-[0.65rem] font-medium uppercase tracking-[0.16em] text-sidebar-foreground/45">Control financiero</span>
+            </span>
+          </Link>
+          <button
+            type="button"
+            onClick={() => setOpen(false)}
+            className="flex h-9 w-9 items-center justify-center rounded-xl text-sidebar-foreground/60 transition-colors hover:bg-sidebar-accent hover:text-sidebar-foreground md:hidden"
+            aria-label="Cerrar menú"
+          >
+            <FiX size={18} aria-hidden="true" />
+          </button>
         </div>
 
-        <Separator className="bg-sidebar-border" />
-
-        {/* Nav */}
-        <nav className="mt-4 space-y-0.5 px-3">
-          {navItems.map((item) => {
-            const isActive =
-              pathname === item.href ||
-              (item.href !== "/" &&
-                pathname.startsWith(item.href) &&
-                (pathname[item.href.length] === "/" || pathname.length === item.href.length));
-            return (
-              <Link
-                key={item.href}
-                href={item.href}
-                onClick={() => setOpen(false)}
-                className={cn(
-                  "flex items-center gap-3 rounded-md px-3 py-2 text-sm font-medium transition-colors",
-                  isActive
-                    ? "bg-sidebar-accent text-sidebar-accent-foreground"
-                    : "text-sidebar-foreground/70 hover:bg-sidebar-accent/50 hover:text-sidebar-foreground"
-                )}
-              >
-                <item.icon size={16} className="shrink-0" />
-                {item.label}
-              </Link>
-            );
-          })}
-        </nav>
-
-        {/* Footer */}
-        <div className="absolute bottom-4 left-0 right-0 px-4">
-          <Separator className="mb-4 bg-sidebar-border" />
-          <div className="flex items-center justify-between">
-            <div className="flex flex-col gap-0.5">
-              <p className="text-xs text-sidebar-foreground/40">Google Sheets</p>
-              <SyncIndicator />
-            </div>
-            <div className="flex flex-col items-end gap-0.5">
-              <ThemeToggle />
-              <span className="text-xs text-sidebar-foreground/30 font-mono">v0.1.0</span>
+        <div className="mx-4 mt-4 rounded-2xl border border-sidebar-border/80 bg-sidebar-accent/45 p-3.5">
+          <div className="flex items-start gap-3">
+            <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-emerald-400/12 text-emerald-300">
+              <FiShield size={15} aria-hidden="true" />
+            </span>
+            <div className="min-w-0">
+              <p className="text-xs font-semibold text-sidebar-foreground">Sesión protegida</p>
+              <p className="mt-0.5 text-[0.68rem] leading-4 text-sidebar-foreground/50">Tus datos financieros son privados.</p>
             </div>
           </div>
+        </div>
+
+        <nav className="mt-5 flex-1 space-y-5 overflow-y-auto px-3 pb-4" aria-label="Secciones de MiCaja">
+          {navSections.map((section) => (
+            <div key={section.label}>
+              <p className="mb-2 px-3 text-[0.63rem] font-bold uppercase tracking-[0.16em] text-sidebar-foreground/35">{section.label}</p>
+              <div className="space-y-1">
+                {section.items.map((item) => {
+                  const active = isActivePath(pathname, item.href);
+                  const Icon = item.icon;
+                  return (
+                    <Link
+                      key={item.href}
+                      href={item.href}
+                      onClick={() => setOpen(false)}
+                      aria-current={active ? "page" : undefined}
+                      className={cn(
+                        "group flex min-h-12 items-center gap-3 rounded-xl px-3 py-2.5 outline-none transition-all focus-visible:ring-2 focus-visible:ring-sidebar-ring",
+                        active
+                          ? "bg-sidebar-primary text-sidebar-primary-foreground shadow-md shadow-sidebar-primary/15"
+                          : "text-sidebar-foreground/68 hover:bg-sidebar-accent hover:text-sidebar-foreground",
+                      )}
+                    >
+                      <span className={cn("flex h-8 w-8 shrink-0 items-center justify-center rounded-lg transition-colors", active ? "bg-black/10" : "bg-sidebar-accent/60 group-hover:bg-sidebar-accent")}>
+                        <Icon size={17} strokeWidth={active ? 2.25 : 1.85} aria-hidden="true" />
+                      </span>
+                      <span className="min-w-0">
+                        <span className="block truncate text-sm font-semibold">{item.label}</span>
+                        <span className={cn("block truncate text-[0.68rem]", active ? "opacity-70" : "text-sidebar-foreground/38")}>{item.description}</span>
+                      </span>
+                    </Link>
+                  );
+                })}
+              </div>
+            </div>
+          ))}
+        </nav>
+
+        <div className="border-t border-sidebar-border/80 px-4 py-4">
+          <div className="mb-3 flex items-center justify-between gap-3">
+            <div className="min-w-0">
+              <p className="text-[0.68rem] font-semibold text-sidebar-foreground/65">Estado de datos</p>
+              <SyncIndicator />
+            </div>
+            <ThemeToggle />
+          </div>
+          <button
+            type="button"
+            onClick={handleLogout}
+            disabled={loggingOut}
+            className="flex min-h-10 w-full items-center gap-2 rounded-xl px-3 text-sm font-medium text-sidebar-foreground/55 transition-colors hover:bg-rose-400/10 hover:text-rose-300 disabled:cursor-wait disabled:opacity-60"
+          >
+            <FiLogOut size={16} aria-hidden="true" />
+            {loggingOut ? "Cerrando sesión…" : "Cerrar sesión"}
+          </button>
+          <p className="mt-3 px-3 text-[0.62rem] text-sidebar-foreground/25">MiCaja · sesión privada</p>
         </div>
       </aside>
     </>

@@ -1,12 +1,13 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { useForm } from "react-hook-form";
+import { useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { toast } from "sonner";
 import { useRouter } from "next/navigation";
-import { prestamoSchema, busetaSchema, portafolioSchema, type PrestamoInput, type BusetaInput, type PortafolioInput } from "@/lib/schemas";
+import { loanEntrySchema, busetaSchema, portafolioSchema, type LoanEntryInput, type BusetaInput, type PortafolioInput } from "@/lib/schemas";
+import type { LoanPersonOption } from "@/lib/loans/types";
 import {
   Drawer,
   DrawerContent,
@@ -17,6 +18,10 @@ import {
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
+import {
+  CAJA_COLOMBIA_CATEGORIES,
+  CAJA_COLOMBIA_WALLETS,
+} from "@/lib/finance/caja-colombia-taxonomy";
 import {
   FiDollarSign,
   FiGlobe,
@@ -64,7 +69,7 @@ const MODULES: { id: ModuleId; label: string; sublabel: string; icon: React.Reac
   {
     id: "portafolio",
     label: "Portafolio",
-    sublabel: "Nueva posición de inversión",
+    sublabel: "Registrar operación en USD",
     icon: <FiTrendingUp size={20} />,
     color: "text-violet-400 bg-violet-500/10",
   },
@@ -74,31 +79,29 @@ const MODULES: { id: ModuleId; label: string; sublabel: string; icon: React.Reac
 // Constants
 // ---------------------------------------------------------------------------
 
-const CAJA_CHILE_CATEGORIES = ["Ingreso", "Gasto", "Préstamo", "Inversión"] as const;
-const CAJA_COLOMBIA_CATEGORIES = ["Ingreso", "Gasto", "Préstamo", "Inversión", "Remesa"] as const;
-const INGRESO_CATS = new Set(["Ingreso", "Inversión", "Remesa"]);
-const MONEDAS = ["COP", "CLP", "USD"] as const;
-const OPERACIONES_PRESTAMO = ["PRÉSTAMO", "ABONO", "PAGO TOTAL"] as const;
-
 // ---------------------------------------------------------------------------
 // Schemas
 // ---------------------------------------------------------------------------
 
-const cajaChileFormSchema = z.object({
-  fecha: z.string().min(1, "Requerido"),
-  categoria: z.enum(["Ingreso", "Gasto", "Préstamo", "Inversión"]),
-  descripcion: z.string().min(1, "Descripción requerida").max(200),
-  monto: z.number().positive("Debe ser mayor a 0"),
-});
-
 const cajaColombiaFormSchema = z.object({
   fecha: z.string().min(1, "Requerido"),
-  categoria: z.enum(["Ingreso", "Gasto", "Préstamo", "Inversión", "Remesa"]),
+  movementKind: z.enum(["income", "expense"]),
+  categorySlug: z.enum([
+    "loan-payment-received",
+    "remittance-received",
+    "other-income",
+    "loan-disbursed",
+    "remittance-sent",
+    "personal-expense",
+    "work-expense",
+    "cash-adjustment-out",
+    "other-expense",
+  ]),
+  walletSlug: z.enum(["bank", "cash"]),
   descripcion: z.string().min(1, "Descripción requerida").max(200),
   monto: z.number().positive("Debe ser mayor a 0"),
 });
 
-type CajaChileFormValues = z.infer<typeof cajaChileFormSchema>;
 type CajaColombiaFormValues = z.infer<typeof cajaColombiaFormSchema>;
 
 function todayDDMMYYYY(): string {
@@ -121,79 +124,7 @@ function fromInputDate(yyyymmdd: string): string {
 }
 
 // ---------------------------------------------------------------------------
-// CajaChile form
-// ---------------------------------------------------------------------------
-
-function CajaChileForm({
-  onSubmit,
-  isSubmitting,
-}: {
-  onSubmit: (data: CajaChileFormValues) => Promise<void>;
-  isSubmitting: boolean;
-}) {
-  const { register, handleSubmit, setValue, watch, formState: { errors } } =
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    useForm<CajaChileFormValues>({ resolver: zodResolver(cajaChileFormSchema) as any, defaultValues: { fecha: todayDDMMYYYY(), categoria: "Gasto", descripcion: "" } });
-
-  const cat = watch("categoria");
-  const fechaVal = watch("fecha");
-
-  return (
-    <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
-      <div className="space-y-1">
-        <label className="text-sm font-medium">Fecha</label>
-        <Input
-          type="date"
-          value={toInputDate(fechaVal)}
-          onChange={(e) => setValue("fecha", fromInputDate(e.target.value), { shouldValidate: true })}
-        />
-        {errors.fecha && <p className="text-xs text-rose-400">{errors.fecha.message}</p>}
-      </div>
-
-      <div className="space-y-1">
-        <label className="text-sm font-medium">Categoría</label>
-        <div className="flex rounded-md border border-input overflow-hidden">
-          {CAJA_CHILE_CATEGORIES.map((c, i) => (
-            <button key={c} type="button"
-              onClick={() => setValue("categoria", c, { shouldValidate: true })}
-              className={cn("flex-1 h-8 px-2 text-xs font-medium transition-colors",
-                i > 0 && "border-l border-input",
-                cat === c ? "bg-primary text-primary-foreground" : "bg-transparent hover:bg-muted"
-              )}
-            >{c}</button>
-          ))}
-        </div>
-        {errors.categoria && <p className="text-xs text-rose-400">{errors.categoria.message}</p>}
-      </div>
-
-      <div className="space-y-1">
-        <label className="text-sm font-medium">Descripción</label>
-        <Input placeholder="Ej: Supermercado" {...register("descripcion")} />
-        {errors.descripcion && <p className="text-xs text-rose-400">{errors.descripcion.message}</p>}
-      </div>
-
-      <div className="space-y-1">
-        <label className="text-sm font-medium">Monto (CLP $)</label>
-        <Input
-          type="number"
-          inputMode="numeric"
-          min="1"
-          step="1"
-          placeholder="0"
-          {...register("monto", { valueAsNumber: true })}
-        />
-        {errors.monto && <p className="text-xs text-rose-400">{errors.monto.message}</p>}
-      </div>
-
-      <Button type="submit" disabled={isSubmitting} className="w-full">
-        {isSubmitting ? "Guardando..." : "Agregar transacción"}
-      </Button>
-    </form>
-  );
-}
-
-// ---------------------------------------------------------------------------
-// CajaColom form
+// Caja Colombia form
 // ---------------------------------------------------------------------------
 
 function CajaColombiaForm({
@@ -203,12 +134,15 @@ function CajaColombiaForm({
   onSubmit: (data: CajaColombiaFormValues) => Promise<void>;
   isSubmitting: boolean;
 }) {
-  const { register, handleSubmit, setValue, watch, formState: { errors } } =
+  const { register, handleSubmit, setValue, control, formState: { errors } } =
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    useForm<CajaColombiaFormValues>({ resolver: zodResolver(cajaColombiaFormSchema) as any, defaultValues: { fecha: todayDDMMYYYY(), categoria: "Gasto", descripcion: "" } });
+    useForm<CajaColombiaFormValues>({ resolver: zodResolver(cajaColombiaFormSchema) as any, defaultValues: { fecha: todayDDMMYYYY(), movementKind: "expense", categorySlug: "other-expense", walletSlug: "bank", descripcion: "" } });
 
-  const cat = watch("categoria");
-  const fechaVal = watch("fecha");
+  const movementKind = useWatch({ control, name: "movementKind", defaultValue: "expense" });
+  const categorySlug = useWatch({ control, name: "categorySlug", defaultValue: "other-expense" });
+  const walletSlug = useWatch({ control, name: "walletSlug", defaultValue: "bank" });
+  const fechaVal = useWatch({ control, name: "fecha", defaultValue: todayDDMMYYYY() });
+  const categories = CAJA_COLOMBIA_CATEGORIES.filter((category) => category.kind === movementKind);
 
   return (
     <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
@@ -223,19 +157,52 @@ function CajaColombiaForm({
       </div>
 
       <div className="space-y-1">
-        <label className="text-sm font-medium">Categoría</label>
+        <label className="text-sm font-medium">Tipo</label>
         <div className="flex rounded-md border border-input overflow-hidden">
-          {CAJA_COLOMBIA_CATEGORIES.map((c, i) => (
-            <button key={c} type="button"
-              onClick={() => setValue("categoria", c, { shouldValidate: true })}
+          {(["income", "expense"] as const).map((kind, i) => (
+            <button key={kind} type="button"
+              onClick={() => {
+                setValue("movementKind", kind, { shouldValidate: true });
+                setValue("categorySlug", kind === "income" ? "other-income" : "other-expense", { shouldValidate: true });
+              }}
               className={cn("flex-1 h-8 px-1 text-xs font-medium transition-colors",
                 i > 0 && "border-l border-input",
-                cat === c ? "bg-primary text-primary-foreground" : "bg-transparent hover:bg-muted"
+                movementKind === kind ? "bg-primary text-primary-foreground" : "bg-transparent hover:bg-muted"
               )}
-            >{c}</button>
+            >{kind === "income" ? "Ingreso" : "Egreso"}</button>
           ))}
         </div>
-        {errors.categoria && <p className="text-xs text-rose-400">{errors.categoria.message}</p>}
+        {errors.movementKind && <p className="text-xs text-rose-400">{errors.movementKind.message}</p>}
+      </div>
+
+      <div className="space-y-1">
+        <label className="text-sm font-medium">Categoría</label>
+        <select
+          className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm"
+          value={categorySlug}
+          onChange={(event) => setValue("categorySlug", event.target.value as CajaColombiaFormValues["categorySlug"], { shouldValidate: true })}
+        >
+          {categories.map((category) => <option key={category.slug} value={category.slug}>{category.name}</option>)}
+        </select>
+        {errors.categorySlug && <p className="text-xs text-rose-400">{errors.categorySlug.message}</p>}
+      </div>
+
+      <div className="space-y-1">
+        <label className="text-sm font-medium">¿Dónde está el dinero?</label>
+        <div className="grid grid-cols-2 gap-2">
+          {CAJA_COLOMBIA_WALLETS.map((wallet) => (
+            <button
+              key={wallet.slug}
+              type="button"
+              onClick={() => setValue("walletSlug", wallet.slug, { shouldValidate: true })}
+              className={cn("min-h-11 rounded-lg border px-3 text-left text-sm transition-colors", walletSlug === wallet.slug ? "border-primary bg-primary/10 text-primary" : "border-input hover:bg-muted")}
+            >
+              <span className="block font-medium">{wallet.label}</span>
+              <span className="block text-xs text-muted-foreground">{wallet.detail}</span>
+            </button>
+          ))}
+        </div>
+        {errors.walletSlug && <p className="text-xs text-rose-400">{errors.walletSlug.message}</p>}
       </div>
 
       <div className="space-y-1">
@@ -272,16 +239,31 @@ function PrestamoForm({
   onSubmit,
   isSubmitting,
 }: {
-  onSubmit: (data: PrestamoInput) => Promise<void>;
+  onSubmit: (data: LoanEntryInput) => Promise<void>;
   isSubmitting: boolean;
 }) {
-  const { register, handleSubmit, setValue, watch, formState: { errors } } =
+  const [people, setPeople] = useState<LoanPersonOption[]>([]);
+  const { register, handleSubmit, setValue, control, formState: { errors } } =
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    useForm<PrestamoInput>({ resolver: zodResolver(prestamoSchema) as any, defaultValues: { fecha: todayDDMMYYYY(), persona: "", operacion: "PRÉSTAMO", monto: undefined, moneda: "COP", observaciones: "" } });
+    useForm<LoanEntryInput>({ resolver: zodResolver(loanEntrySchema) as any, defaultValues: { fecha: todayDDMMYYYY(), personId: undefined, persona: "", direction: "receivable", entryType: "loan", monto: 0, observaciones: "" } });
 
-  const moneda = watch("moneda");
-  const operacion = watch("operacion");
-  const fechaVal = watch("fecha");
+  useEffect(() => {
+    let active = true;
+    fetch("/api/transactions/prestamos", { credentials: "same-origin" })
+      .then((response) => response.ok ? response.json() : Promise.reject(new Error("No fue posible cargar las personas")))
+      .then((body: { people?: LoanPersonOption[] }) => {
+        if (active) setPeople(Array.isArray(body.people) ? body.people : []);
+      })
+      .catch(() => {
+        if (active) setPeople([]);
+      });
+    return () => { active = false; };
+  }, []);
+
+  const direction = useWatch({ control, name: "direction", defaultValue: "receivable" });
+  const entryType = useWatch({ control, name: "entryType", defaultValue: "loan" });
+  const personId = useWatch({ control, name: "personId" });
+  const fechaVal = useWatch({ control, name: "fecha", defaultValue: todayDDMMYYYY() });
 
   return (
     <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
@@ -297,29 +279,57 @@ function PrestamoForm({
 
       <div className="space-y-1">
         <label className="text-sm font-medium">Persona</label>
-        <Input placeholder="Ej: Juan" {...register("persona")} />
+        <select
+          aria-label="Persona del movimiento"
+          value={personId ? String(personId) : ""}
+          onChange={(event) => {
+            const selectedId = event.target.value ? Number(event.target.value) : undefined;
+            setValue("personId", selectedId, { shouldValidate: true });
+            const selectedPerson = people.find((person) => person.id === selectedId);
+            setValue("persona", selectedPerson?.name ?? "", { shouldValidate: true });
+          }}
+          className="flex h-10 w-full rounded-md border border-input bg-background px-3 text-sm outline-none focus:ring-2 focus:ring-ring"
+        >
+          <option value="" disabled={entryType === "payment"}>Nueva persona…</option>
+          {people.map((person) => <option key={person.id} value={person.id}>{person.name}</option>)}
+        </select>
+        {!personId && entryType === "loan" && <Input placeholder="Nombre de la nueva persona" autoComplete="off" {...register("persona")} />}
+        {!personId && entryType === "payment" && <p className="rounded-lg bg-amber-500/10 px-3 py-2 text-xs text-amber-700 dark:text-amber-300">Selecciona una persona existente para aplicar el abono.</p>}
+        {personId && <p className="text-xs text-muted-foreground">Persona existente seleccionada.</p>}
         {errors.persona && <p className="text-xs text-rose-400">{errors.persona.message}</p>}
+        {errors.personId && <p className="text-xs text-rose-400">{errors.personId.message}</p>}
       </div>
 
       <div className="space-y-1">
-        <label className="text-sm font-medium">Operación</label>
+        <label className="text-sm font-medium">Relación</label>
         <div className="flex rounded-md border border-input overflow-hidden">
-          {OPERACIONES_PRESTAMO.map((op, i) => (
-            <button key={op} type="button"
-              onClick={() => setValue("operacion", op, { shouldValidate: true })}
+          {(["receivable", "payable"] as const).map((value, i) => (
+            <button key={value} type="button"
+              onClick={() => setValue("direction", value, { shouldValidate: true })}
               className={cn("flex-1 h-8 px-1 text-xs font-medium transition-colors",
                 i > 0 && "border-l border-input",
-                operacion === op ? "bg-primary text-primary-foreground" : "bg-transparent hover:bg-muted"
+                direction === value ? "bg-primary text-primary-foreground" : "bg-transparent hover:bg-muted"
               )}
-            >{op}</button>
+            >{value === "receivable" ? "Me deben" : "Yo debo"}</button>
           ))}
         </div>
-        {errors.operacion && <p className="text-xs text-rose-400">{errors.operacion.message}</p>}
+        {errors.direction && <p className="text-xs text-rose-400">{errors.direction.message}</p>}
       </div>
 
-      <div className="grid grid-cols-2 gap-3">
+      <div className="space-y-1">
+        <label className="text-sm font-medium">Tipo</label>
+        <div className="flex rounded-md border border-input overflow-hidden">
+          {(["loan", "payment"] as const).map((value, i) => (
+            <button key={value} type="button" onClick={() => setValue("entryType", value, { shouldValidate: true })} className={cn("flex-1 h-8 px-1 text-xs font-medium transition-colors", i > 0 && "border-l border-input", entryType === value ? "bg-primary text-primary-foreground" : "bg-transparent hover:bg-muted")}>{value === "loan" ? "Préstamo" : "Abono"}</button>
+          ))}
+        </div>
+        {errors.entryType && <p className="text-xs text-rose-400">{errors.entryType.message}</p>}
+        {entryType === "payment" && !personId && <p className="text-xs text-amber-500">Para un abono selecciona una persona existente; así se descuenta de la deuda correcta.</p>}
+      </div>
+
+      <div>
         <div className="space-y-1">
-          <label className="text-sm font-medium">Monto</label>
+          <label className="text-sm font-medium">Monto (COP)</label>
           <Input
             type="number"
             inputMode="numeric"
@@ -330,20 +340,6 @@ function PrestamoForm({
           />
           {errors.monto && <p className="text-xs text-rose-400">{errors.monto.message}</p>}
         </div>
-        <div className="space-y-1">
-          <label className="text-sm font-medium">Moneda</label>
-          <div className="flex rounded-md border border-input overflow-hidden">
-            {MONEDAS.map((m, i) => (
-              <button key={m} type="button"
-                onClick={() => setValue("moneda", m)}
-                className={cn("flex-1 h-8 text-xs font-medium transition-colors",
-                  i > 0 && "border-l border-input",
-                  moneda === m ? "bg-primary text-primary-foreground" : "bg-transparent hover:bg-muted"
-                )}
-              >{m}</button>
-            ))}
-          </div>
-        </div>
       </div>
 
       <div className="space-y-1">
@@ -352,7 +348,7 @@ function PrestamoForm({
       </div>
 
       <Button type="submit" disabled={isSubmitting} className="w-full">
-        {isSubmitting ? "Guardando..." : "Registrar préstamo"}
+        {isSubmitting ? "Guardando..." : "Registrar movimiento"}
       </Button>
     </form>
   );
@@ -376,11 +372,11 @@ const BUSETA_FIELDS: { name: keyof BusetaInput; label: string }[] = [
 ];
 
 function BusetaForm({ onSubmit, isSubmitting }: { onSubmit: (d: BusetaInput) => Promise<void>; isSubmitting: boolean }) {
-  const { register, handleSubmit, setValue, watch, formState: { errors } } =
+  const { register, handleSubmit, setValue, control, formState: { errors } } =
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     useForm<BusetaInput>({ resolver: zodResolver(busetaSchema) as any, defaultValues: { fecha: todayDDMMYYYY(), buseta: "", ruta: "", pasajeros: 0, precioPasaje: 0, brutoTotal: 0, acpm: 0, basico: 0, varios: 0, montajeLlanta: 0, otros: 0, totalGastos: 0, netoTotal: 0, nota: "" } });
 
-  const fechaVal = watch("fecha");
+  const fechaVal = useWatch({ control, name: "fecha", defaultValue: todayDDMMYYYY() });
 
   return (
     <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
@@ -442,12 +438,12 @@ function BusetaForm({ onSubmit, isSubmitting }: { onSubmit: (d: BusetaInput) => 
 // ---------------------------------------------------------------------------
 
 function PortafolioForm({ onSubmit, isSubmitting }: { onSubmit: (d: PortafolioInput) => Promise<void>; isSubmitting: boolean }) {
-  const { register, handleSubmit, setValue, watch, formState: { errors } } =
+  const { register, handleSubmit, setValue, control, formState: { errors } } =
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     useForm<PortafolioInput>({ resolver: zodResolver(portafolioSchema) as any, defaultValues: { etf: "GOOG", nombre: "", fechaCompra: todayDDMMYYYY(), cantidad: undefined, precioCompra: undefined, inversionInicial: undefined } });
 
-  const etf = watch("etf");
-  const fechaCompraVal = watch("fechaCompra");
+  const etf = useWatch({ control, name: "etf", defaultValue: "GOOG" });
+  const fechaCompraVal = useWatch({ control, name: "fechaCompra", defaultValue: todayDDMMYYYY() });
 
   return (
     <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
@@ -504,9 +500,10 @@ function PortafolioForm({ onSubmit, isSubmitting }: { onSubmit: (d: PortafolioIn
 interface Props {
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  onSelectCajaChile: () => void;
 }
 
-export default function QuickAddDrawer({ open, onOpenChange }: Props) {
+export default function QuickAddDrawer({ open, onOpenChange, onSelectCajaChile }: Props) {
   const router = useRouter();
   const [selected, setSelected] = useState<ModuleId | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -515,25 +512,14 @@ export default function QuickAddDrawer({ open, onOpenChange }: Props) {
     if (open) setSelected(null);
   }, [open]);
 
-  async function submitCajaChile(data: CajaChileFormValues) {
-    const isIngreso = INGRESO_CATS.has(data.categoria);
-    await submitCaja("caja-chile", {
-      fecha: data.fecha,
-      categoria: data.categoria,
-      descripcion: data.descripcion,
-      ingreso: isIngreso ? data.monto : 0,
-      gasto: isIngreso ? 0 : data.monto,
-    });
-  }
-
   async function submitCajaColombia(data: CajaColombiaFormValues) {
-    const isIngreso = INGRESO_CATS.has(data.categoria);
     await submitCaja("caja-colombia", {
       fecha: data.fecha,
-      categoria: data.categoria,
+      movementKind: data.movementKind,
+      categorySlug: data.categorySlug,
+      walletSlug: data.walletSlug,
       descripcion: data.descripcion,
-      ingreso: isIngreso ? data.monto : 0,
-      gasto: isIngreso ? 0 : data.monto,
+      monto: data.monto,
     });
   }
 
@@ -559,7 +545,7 @@ export default function QuickAddDrawer({ open, onOpenChange }: Props) {
     }
   }
 
-  async function submitPrestamo(data: PrestamoInput) {
+  async function submitPrestamo(data: LoanEntryInput) {
     setIsSubmitting(true);
     try {
       const res = await fetch("/api/transactions/prestamos", {
@@ -631,7 +617,19 @@ export default function QuickAddDrawer({ open, onOpenChange }: Props) {
               {MODULES.map((mod) => (
                 <button
                   key={mod.id}
-                  onClick={() => setSelected(mod.id)}
+                  onClick={() => {
+                    if (mod.id === "caja-chile") {
+                      onOpenChange(false);
+                      onSelectCajaChile();
+                      return;
+                    }
+                    if (mod.id === "portafolio") {
+                      onOpenChange(false);
+                      router.push("/portafolio");
+                      return;
+                    }
+                    setSelected(mod.id);
+                  }}
                   className="w-full flex items-center gap-3 rounded-xl border border-border p-4 text-left hover:bg-muted/50 active:scale-[0.98] transition-all"
                 >
                   <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full ${mod.color}`}>
@@ -646,9 +644,6 @@ export default function QuickAddDrawer({ open, onOpenChange }: Props) {
             </div>
           )}
 
-          {selected === "caja-chile" && (
-            <CajaChileForm onSubmit={submitCajaChile} isSubmitting={isSubmitting} />
-          )}
           {selected === "caja-colombia" && (
             <CajaColombiaForm onSubmit={submitCajaColombia} isSubmitting={isSubmitting} />
           )}

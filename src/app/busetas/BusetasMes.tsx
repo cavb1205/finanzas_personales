@@ -1,8 +1,8 @@
 "use client";
 
 import { useState, useMemo } from "react";
-import type { BusetaEntry } from "@/lib/sheets";
-import { formatCOP, formatNumber, formatPercent } from "@/lib/format";
+import type { BusetaLedgerEntry } from "@/lib/finance/busetas";
+import { formatCOP, formatNumber } from "@/lib/format";
 import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from "@/components/ui/select";
@@ -28,7 +28,7 @@ function monthLabel(key: string): string {
 }
 
 interface Props {
-  entries: BusetaEntry[];
+  entries: BusetaLedgerEntry[];
 }
 
 function KpiCard({
@@ -99,11 +99,13 @@ export default function BusetasMes({ entries }: Props) {
     [byMonth, selectedBuseta]
   );
 
-  const bruto = filtered.reduce((s, e) => s + e.brutoTotal, 0);
-  const gastos = filtered.reduce((s, e) => s + e.totalGastos, 0);
-  const neto = filtered.reduce((s, e) => s + e.netoTotal, 0);
-  const pasajeros = filtered.reduce((s, e) => s + e.pasajeros, 0);
-  const viajes = filtered.filter((e) => e.brutoTotal > 0).length;
+  const confirmed = filtered.filter((e) => e.status === "confirmed");
+  const pending = filtered.filter((e) => e.status === "pending_review");
+  const bruto = confirmed.reduce((s, e) => s + e.brutoTotal, 0);
+  const gastos = confirmed.reduce((s, e) => s + e.totalGastos, 0);
+  const neto = confirmed.reduce((s, e) => s + e.netoTotal, 0);
+  const pasajeros = confirmed.reduce((s, e) => s + e.pasajeros, 0);
+  const viajes = confirmed.filter((e) => e.brutoTotal > 0).length;
   const margen = bruto > 0 ? (neto / bruto) * 100 : 0;
 
   return (
@@ -140,6 +142,7 @@ export default function BusetasMes({ entries }: Props) {
         <p className="text-sm text-muted-foreground">Sin registros para este mes.</p>
       ) : (
         <>
+          {pending.length > 0 && <p className="rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs text-amber-700 dark:text-amber-300">{pending.length} reporte{pending.length === 1 ? "" : "s"} pendiente{pending.length === 1 ? "" : "s"}; no afecta{pending.length === 1 ? "" : "n"} los totales.</p>}
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
             <KpiCard
               label="Ingreso Bruto"
@@ -167,14 +170,14 @@ export default function BusetasMes({ entries }: Props) {
           </div>
 
           {/* Desglose de gastos del mes */}
-          {filtered.some((e) => e.acpm + e.basico + e.varios + e.montajeLlanta + e.otros > 0) && (
+          {confirmed.some((e) => e.acpm + e.basico + e.varios + e.montajeLlanta + e.otros > 0) && (
             <div className="grid gap-3 grid-cols-2 sm:grid-cols-3 lg:grid-cols-5">
               {[
-                { label: "ACPM", value: filtered.reduce((s, e) => s + e.acpm, 0) },
-                { label: "Básico", value: filtered.reduce((s, e) => s + e.basico, 0) },
-                { label: "Varios", value: filtered.reduce((s, e) => s + e.varios, 0) },
-                { label: "Montaje Llanta", value: filtered.reduce((s, e) => s + e.montajeLlanta, 0) },
-                { label: "Otros", value: filtered.reduce((s, e) => s + e.otros, 0) },
+                { label: "ACPM", value: confirmed.reduce((s, e) => s + e.acpm, 0) },
+                { label: "Básico", value: confirmed.reduce((s, e) => s + e.basico, 0) },
+                { label: "Varios", value: confirmed.reduce((s, e) => s + e.varios, 0) },
+                { label: "Montaje Llanta", value: confirmed.reduce((s, e) => s + e.montajeLlanta, 0) },
+                { label: "Otros", value: confirmed.reduce((s, e) => s + e.otros, 0) },
               ].filter((g) => g.value > 0).map(({ label, value }) => (
                 <div key={label} className="rounded-lg bg-muted/40 px-4 py-3 space-y-1">
                   <p className="text-xs text-muted-foreground">{label}</p>

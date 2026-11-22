@@ -12,6 +12,8 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    // AutoSkills copies documentation/templates here; they are not application source.
+    ".agents/**",
   ]),
 ]);
 

@@ -17,13 +17,29 @@ export function verifyToken(token: string): boolean {
 /**
  * Create a response that sets the auth cookie.
  */
-export function createAuthResponse(): NextResponse {
+export function createAuthResponse(token: string): NextResponse {
   const response = NextResponse.json({ ok: true });
-  response.cookies.set(COOKIE_NAME, "authenticated", {
+  response.cookies.set(COOKIE_NAME, token, {
     httpOnly: true,
     secure: process.env.NODE_ENV === "production",
     sameSite: "strict",
     maxAge: COOKIE_MAX_AGE,
+    path: "/",
+  });
+  return response;
+}
+
+/**
+ * Clear the private session cookie when the user signs out.
+ */
+export function clearAuthResponse(): NextResponse {
+  const response = NextResponse.json({ ok: true });
+  response.cookies.set(COOKIE_NAME, "", {
+    httpOnly: true,
+    secure: process.env.NODE_ENV === "production",
+    sameSite: "strict",
+    maxAge: 0,
+    expires: new Date(0),
     path: "/",
   });
   return response;
@@ -35,7 +51,7 @@ export function createAuthResponse(): NextResponse {
  */
 export function checkAuth(request: NextRequest): boolean {
   const cookie = request.cookies.get(COOKIE_NAME);
-  return cookie?.value === "authenticated";
+  return verifyToken(cookie?.value ?? "");
 }
 
 /**
@@ -54,5 +70,5 @@ export function unauthorizedResponse(): NextResponse {
 export async function isAuthenticated(): Promise<boolean> {
   const cookieStore = await cookies();
   const cookie = cookieStore.get(COOKIE_NAME);
-  return cookie?.value === "authenticated";
+  return verifyToken(cookie?.value ?? "");
 }

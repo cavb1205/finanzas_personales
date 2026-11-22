@@ -1,75 +1,79 @@
 import { NextRequest, NextResponse } from "next/server";
+import { revalidatePath, revalidateTag } from "next/cache";
 import { checkAuth, unauthorizedResponse } from "@/lib/auth";
-import { prestamoSchema, mutationRequestSchema } from "@/lib/schemas";
-import {
-  appendRow,
-  updateRow,
-  deleteRow,
-  verifyRow,
-} from "@/lib/sheets-write";
-import { revalidatePath } from "next/cache";
-import { z } from "zod";
-
-const SHEET = "LIBRO AUX PRESTAMOS";
-
-function prestamoToRow(data: z.infer<typeof prestamoSchema>): string[] {
-  return [
-    data.fecha,
-    data.persona,
-    data.operacion,
-    String(data.monto),
-    data.moneda,
-    data.observaciones,
-  ];
-}
+import { FINANCE_DATA_CACHE_TAG } from "@/lib/finance/cache";
+import { loanEntryDeleteSchema, loanEntryMutationSchema, loanEntrySchema } from "@/lib/schemas";
+import { loansRepository } from "@/lib/loans/repository";
 
 function revalidate() {
+  revalidateTag(FINANCE_DATA_CACHE_TAG, { expire: 0 });
   revalidatePath("/prestamos");
   revalidatePath("/");
+  revalidatePath("/resumen");
+}
+
+function errorResponse(error: unknown, fallback: string) {
+  return NextResponse.json({ error: error instanceof Error ? error.message : fallback }, { status: 422 });
 }
 
 export async function POST(request: NextRequest) {
   if (!checkAuth(request)) return unauthorizedResponse();
+  const parsed = loanEntrySchema.safeParse(await request.json().catch(() => null));
+  if (!parsed.success) return NextResponse.json({ error: parsed.error.flatten() }, { status: 422 });
 
-  const body = await request.json().catch(() => null);
-  const parsed = prestamoSchema.safeParse(body);
-  if (!parsed.success) {
-    return NextResponse.json({ error: parsed.error.flatten() }, { status: 400 });
+  try {
+    await loansRepository.create(parsed.data);
+    revalidate();
+    return NextResponse.json({ ok: true }, { status: 201 });
+  } catch (error) {
+    return errorResponse(error, "No fue posible registrar el movimiento");
   }
+}
 
-  await appendRow(SHEET, prestamoToRow(parsed.data));
-  revalidate();
-  return NextResponse.json({ ok: true });
+export async function GET(request: NextRequest) {
+  if (!checkAuth(request)) return unauthorizedResponse();
+
+  try {
+    const ledger = await loansRepository.getLedger();
+    const people = Array.from(
+      new Map(
+        ledger.resumen.map((item) => [
+          `${item.personId}:${item.persona.toLocaleLowerCase("es")}`,
+          { id: item.personId, name: item.persona },
+        ]),
+      ).values(),
+    ).sort((left, right) => left.name.localeCompare(right.name, "es"));
+    return NextResponse.json({ people });
+  } catch (error) {
+    return errorResponse(error, "No fue posible cargar las personas");
+  }
 }
 
 export async function PUT(request: NextRequest) {
   if (!checkAuth(request)) return unauthorizedResponse();
+  const parsed = loanEntryMutationSchema.safeParse(await request.json().catch(() => null));
+  if (!parsed.success) return NextResponse.json({ error: parsed.error.flatten() }, { status: 422 });
 
-  const body = await request.json().catch(() => null);
-  const parsed = prestamoSchema.merge(mutationRequestSchema).safeParse(body);
-  if (!parsed.success) {
-    return NextResponse.json({ error: parsed.error.flatten() }, { status: 400 });
+  try {
+    await loansRepository.update(parsed.data);
+    revalidate();
+    return NextResponse.json({ ok: true });
+  } catch (error) {
+    return errorResponse(error, "No fue posible actualizar el movimiento");
   }
-
-  const { rowIndex, fingerprint, ...data } = parsed.data;
-  await verifyRow(SHEET, rowIndex, fingerprint);
-  await updateRow(SHEET, rowIndex, prestamoToRow(data));
-  revalidate();
-  return NextResponse.json({ ok: true });
 }
 
 export async function DELETE(request: NextRequest) {
   if (!checkAuth(request)) return unauthorizedResponse();
-
   const body = await request.json().catch(() => null);
-  const parsed = mutationRequestSchema.safeParse(body);
-  if (!parsed.success) {
-    return NextResponse.json({ error: parsed.error.flatten() }, { status: 400 });
-  }
+  const parsed = loanEntryDeleteSchema.safeParse(body);
+  if (!parsed.success) return NextResponse.json({ error: parsed.error.flatten() }, { status: 422 });
 
-  const { rowIndex, fingerprint } = parsed.data;
-  await verifyRow(SHEET, rowIndex, fingerprint);
-  await deleteRow(SHEET, rowIndex);
-  revalidate();
-  return NextResponse.json({ ok: true });
+  try {
+    await loansRepository.delete(parsed.data);
+    revalidate();
+    return NextResponse.json({ ok: true });
+  } catch (error) {
+    return errorResponse(error, "No fue posible eliminar el movimiento");
+  }
 }

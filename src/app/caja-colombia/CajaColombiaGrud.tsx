@@ -4,7 +4,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import TransactionTable from "@/components/TransactionTable";
-import TransactionDrawer from "@/components/TransactionDrawer";
+import CajaColombiaTransactionDrawer from "./CajaColombiaTransactionDrawer";
 import {
   Dialog,
   DialogContent,
@@ -15,11 +15,14 @@ import {
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import ExportCsvButton from "@/components/ExportCsvButton";
+import { buttonVariants } from "@/components/ui/button";
+import { FiPlus } from "react-icons/fi";
 import type { Transaction } from "@/lib/sheets";
 import { rowFingerprint } from "@/lib/utils";
 
 interface Props {
   transactions: Transaction[];
+  categories?: ReadonlyArray<{ slug: string; name: string; kind: "income" | "expense" }>;
 }
 
 const API = "/api/transactions/caja-colombia";
@@ -34,7 +37,7 @@ function txFingerprint(t: Transaction): string {
   ]);
 }
 
-export default function CajaColombiaGrud({ transactions }: Props) {
+export default function CajaColombiaGrud({ transactions, categories }: Props) {
   const router = useRouter();
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [editTx, setEditTx] = useState<Transaction | undefined>();
@@ -80,23 +83,32 @@ export default function CajaColombiaGrud({ transactions }: Props) {
   return (
     <div className="space-y-3">
       <div className="flex items-center justify-between">
-        <h2 className="text-lg font-semibold">Transacciones</h2>
-        <ExportCsvButton transactions={transactions} filename="caja-colombia" />
+        <div>
+          <p className="text-xs font-semibold uppercase tracking-[0.14em] text-muted-foreground">Actividad</p>
+          <h2 className="mt-1 text-lg font-semibold">Movimientos de Caja Colombia</h2>
+        </div>
+        <div className="flex items-center gap-2">
+          <ExportCsvButton transactions={transactions} filename="caja-colombia" />
+          <button type="button" onClick={() => { setEditTx(undefined); setDrawerOpen(true); }} className={buttonVariants({ size: "sm", className: "min-h-10 gap-1.5" })}>
+            <FiPlus aria-hidden="true" size={15} />
+            <span className="hidden sm:inline">Nuevo</span>
+          </button>
+        </div>
       </div>
 
       <TransactionTable
         transactions={transactions}
         currency="COP"
+        showWallet
         onEdit={handleEdit}
         onDelete={(tx) => setDeleteTx(tx)}
       />
 
-      <TransactionDrawer
+      <CajaColombiaTransactionDrawer
         open={drawerOpen}
         onOpenChange={handleDrawerClose}
-        currency="COP"
-        apiPath={API}
         editRow={editTx ? { ...editTx, rowIndex: editTx.rowIndex ?? 0 } : undefined}
+        categories={categories}
         onSuccess={() => router.refresh()}
       />
 

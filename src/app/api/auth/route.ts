@@ -1,5 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
-import { verifyToken, createAuthResponse } from "@/lib/auth";
+import { verifyToken, createAuthResponse, clearAuthResponse } from "@/lib/auth";
+
+export async function DELETE() {
+  return clearAuthResponse();
+}
 
 export async function POST(request: NextRequest) {
   try {
@@ -20,7 +24,7 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    return createAuthResponse();
+    return createAuthResponse(token);
   } catch {
     return NextResponse.json(
       { error: "Error procesando la solicitud" },
