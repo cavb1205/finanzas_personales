@@ -1,6 +1,7 @@
 import type { PoolClient } from "pg";
 import { getDatabasePool } from "@/lib/db";
 import { realEstatePaymentFingerprint } from "./fingerprint";
+import { installmentStatus } from "./installment-status";
 import type {
   RealEstateDocument,
   RealEstateInstallment,
@@ -46,14 +47,12 @@ function installmentFromRow(row: Record<string, unknown>, today: string): RealEs
   const scheduled = Number(row.scheduled_amount);
   const paid = Number(row.paid_amount ?? 0);
   const remaining = Math.max(scheduled - paid, 0);
-  let status: RealEstateInstallment["status"] = "pending";
-  if (Boolean(row.is_cancelled)) status = "cancelled";
-  else if (remaining <= 0) status = "paid";
-  else if (paid > 0) status = "partial";
-  else if (String(row.due_on).slice(0, 10) < today) status = "overdue";
+  // pg entrega DATE como objeto Date: se normaliza a ISO antes de compararla con `today`.
+  const dueOn = isoDate(row.due_on as DateValue)!;
+  const status = installmentStatus({ scheduledAmount: scheduled, paidAmount: paid, isCancelled: Boolean(row.is_cancelled), dueOn, today });
   return {
     id: Number(row.id), number: Number(row.installment_number), label: String(row.label),
-    type: row.installment_type as RealEstateInstallment["type"], dueOn: isoDate(row.due_on as DateValue)!,
+    type: row.installment_type as RealEstateInstallment["type"], dueOn,
     scheduledAmount: scheduled, paidAmount: paid, remainingAmount: remaining, status, notes: String(row.notes ?? ""),
   };
 }
