@@ -1,8 +1,6 @@
 "use client";
 
-import MonthlyChart from "@/components/MonthlyChart";
-import SaldoAcumuladoChart from "@/app/caja-chile/SaldoAcumuladoChart";
-import CategoryPieChart from "@/app/caja-chile/CategoryPieChart";
+import { CategoryPieChart, MonthlyChart, SaldoAcumuladoChart } from "@/components/charts/lazy";
 import type { MonthlySummary, Transaction } from "@/lib/sheets";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 

@@ -1,9 +1,11 @@
-import { createHash, timingSafeEqual } from "node:crypto";
+import { createHash } from "node:crypto";
+import { constantTimeEquals } from "@/lib/session";
 import { NextRequest, NextResponse } from "next/server";
 import { busetaIngestionSchema } from "@/lib/schemas";
 import { createBusetaEntry } from "@/lib/finance/busetas";
 import { FINANCE_DATA_CACHE_TAG } from "@/lib/finance";
 import { revalidatePath, revalidateTag } from "next/cache";
+import { publicErrorMessage } from "@/lib/api-errors";
 
 export const runtime = "nodejs";
 
@@ -15,11 +17,7 @@ function tokenMatches(request: NextRequest): boolean {
   const expectedTokens = [process.env.BUSETA_INGEST_TOKEN, process.env.BUSETA_N8N_TOKEN].filter(
     (value): value is string => Boolean(value),
   );
-  return expectedTokens.some((expected) => {
-    const expectedBuffer = Buffer.from(expected);
-    const receivedBuffer = Buffer.from(received);
-    return expectedBuffer.length === receivedBuffer.length && timingSafeEqual(expectedBuffer, receivedBuffer);
-  });
+  return expectedTokens.some((expected) => constantTimeEquals(received, expected));
 }
 
 function invalidateBusetas(): void {
@@ -64,6 +62,6 @@ export async function POST(request: NextRequest) {
       requestHash: createHash("sha256").update(input.sourceEventId).digest("hex").slice(0, 16),
     }, { status: result.duplicate ? 200 : 201 });
   } catch (error) {
-    return NextResponse.json({ error: error instanceof Error ? error.message : "No se pudo guardar el reporte" }, { status: 422 });
+    return NextResponse.json({ error: publicErrorMessage(error, "No se pudo guardar el reporte") }, { status: 422 });
   }
 }

@@ -1,10 +1,10 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import type { BusetaLedgerEntry } from "@/lib/finance/busetas";
-import BusetaDrawer from "@/components/BusetaDrawer";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Button } from "@/components/ui/button";
@@ -14,6 +14,9 @@ import { cn } from "@/lib/utils";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { usePagination } from "@/hooks/usePagination";
 import PaginationControls from "@/components/PaginationControls";
+
+// El formulario se descarga aparte para no cargarlo con la página.
+const BusetaDrawer = dynamic(() => import("@/components/BusetaDrawer"), { ssr: false });
 
 interface Props { entries: BusetaLedgerEntry[]; showNew?: boolean; }
 const API = "/api/busetas/entries";

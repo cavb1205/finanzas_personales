@@ -4,6 +4,7 @@ import { checkAuth, unauthorizedResponse } from "@/lib/auth";
 import { cajaChileRecurringOccurrenceSchema } from "@/lib/schemas";
 import { completeCajaChileRecurringOccurrence } from "@/lib/finance/caja-chile-recurring";
 import { FINANCE_DATA_CACHE_TAG } from "@/lib/finance";
+import { publicErrorMessage } from "@/lib/api-errors";
 
 function revalidate() {
   revalidateTag(FINANCE_DATA_CACHE_TAG, { expire: 0 });
@@ -23,7 +24,7 @@ export async function POST(request: NextRequest) {
     revalidate();
     return NextResponse.json({ ok: true });
   } catch (error) {
-    const message = error instanceof Error ? error.message : "No se pudo registrar el movimiento recurrente";
+    const message = publicErrorMessage(error, "No se pudo registrar el movimiento recurrente");
     const duplicate = message.includes("ya fue registrado");
     return NextResponse.json({ error: message }, { status: duplicate ? 409 : 422 });
   }

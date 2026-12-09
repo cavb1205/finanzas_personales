@@ -1,62 +1,53 @@
 import { cookies } from "next/headers";
 import { NextRequest, NextResponse } from "next/server";
-
-const COOKIE_NAME = "micaja_auth";
-const COOKIE_MAX_AGE = 90 * 24 * 60 * 60; // 90 days in seconds
+import {
+  LEGACY_AUTH_COOKIE,
+  SESSION_COOKIE,
+  SESSION_MAX_AGE_SECONDS,
+  constantTimeEquals,
+  createSessionToken,
+  verifySessionToken,
+} from "@/lib/session";
 
 /**
- * Verify the auth token against the env var.
- * Returns true if valid.
+ * Compara la clave de acceso escrita en el login con MICAJA_AUTH_TOKEN.
+ * Solo se usa al iniciar sesión; las demás peticiones validan la cookie firmada.
  */
-export function verifyToken(token: string): boolean {
+export function verifyAccessKey(key: string): boolean {
   const expected = process.env.MICAJA_AUTH_TOKEN;
-  if (!expected) return false;
-  return token === expected;
+  if (!expected || !key) return false;
+  return constantTimeEquals(key, expected);
 }
 
-/**
- * Create a response that sets the auth cookie.
- */
-export function createAuthResponse(token: string): NextResponse {
+const cookieOptions = {
+  httpOnly: true,
+  secure: process.env.NODE_ENV === "production",
+  sameSite: "strict" as const,
+  path: "/",
+};
+
+/** Respuesta que abre una sesión nueva y elimina la cookie antigua. */
+export function createAuthResponse(): NextResponse {
   const response = NextResponse.json({ ok: true });
-  response.cookies.set(COOKIE_NAME, token, {
-    httpOnly: true,
-    secure: process.env.NODE_ENV === "production",
-    sameSite: "strict",
-    maxAge: COOKIE_MAX_AGE,
-    path: "/",
-  });
+  response.cookies.set(SESSION_COOKIE, createSessionToken(), { ...cookieOptions, maxAge: SESSION_MAX_AGE_SECONDS });
+  response.cookies.set(LEGACY_AUTH_COOKIE, "", { ...cookieOptions, maxAge: 0, expires: new Date(0) });
   return response;
 }
 
-/**
- * Clear the private session cookie when the user signs out.
- */
+/** Cierra la sesión borrando la cookie actual y la antigua. */
 export function clearAuthResponse(): NextResponse {
   const response = NextResponse.json({ ok: true });
-  response.cookies.set(COOKIE_NAME, "", {
-    httpOnly: true,
-    secure: process.env.NODE_ENV === "production",
-    sameSite: "strict",
-    maxAge: 0,
-    expires: new Date(0),
-    path: "/",
-  });
+  for (const name of [SESSION_COOKIE, LEGACY_AUTH_COOKIE]) {
+    response.cookies.set(name, "", { ...cookieOptions, maxAge: 0, expires: new Date(0) });
+  }
   return response;
 }
 
-/**
- * Check if a request has a valid auth cookie.
- * Use in API route handlers that require authentication.
- */
+/** Valida la sesión de una petición. Úsalo en route handlers antes de mutar datos. */
 export function checkAuth(request: NextRequest): boolean {
-  const cookie = request.cookies.get(COOKIE_NAME);
-  return verifyToken(cookie?.value ?? "");
+  return verifySessionToken(request.cookies.get(SESSION_COOKIE)?.value);
 }
 
-/**
- * Return an unauthorized response.
- */
 export function unauthorizedResponse(): NextResponse {
   return NextResponse.json(
     { error: "No autorizado. Inicia sesión primero." },
@@ -64,11 +55,8 @@ export function unauthorizedResponse(): NextResponse {
   );
 }
 
-/**
- * Check if the current user is authenticated (for server components / pages).
- */
+/** Valida la sesión desde server components. */
 export async function isAuthenticated(): Promise<boolean> {
   const cookieStore = await cookies();
-  const cookie = cookieStore.get(COOKIE_NAME);
-  return verifyToken(cookie?.value ?? "");
+  return verifySessionToken(cookieStore.get(SESSION_COOKIE)?.value);
 }

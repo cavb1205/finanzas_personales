@@ -4,6 +4,7 @@ import { checkAuth, unauthorizedResponse } from "@/lib/auth";
 import { cajaChileCategoryReviewSchema } from "@/lib/schemas";
 import { applyCajaChileCategoryReview } from "@/lib/finance/caja-chile-review";
 import { FINANCE_DATA_CACHE_TAG } from "@/lib/finance";
+import { publicErrorMessage } from "@/lib/api-errors";
 
 function revalidate() {
   revalidateTag(FINANCE_DATA_CACHE_TAG, { expire: 0 });
@@ -27,7 +28,7 @@ export async function PATCH(request: NextRequest) {
     revalidate();
     return NextResponse.json({ ok: true, ...result });
   } catch (error) {
-    const message = error instanceof Error ? error.message : "No se pudo aplicar la categoría";
+    const message = publicErrorMessage(error, "No se pudo aplicar la categoría");
     return NextResponse.json({ error: message }, { status: 422 });
   }
 }

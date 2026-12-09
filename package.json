@@ -12,12 +12,13 @@
   "dependencies": {
     "@base-ui/react": "^1.3.0",
     "@hookform/resolvers": "^5.2.2",
+    "@vercel/functions": "^3.12.2",
     "chart.js": "^4.5.1",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
     "googleapis": "^171.4.0",
     "lucide-react": "^1.7.0",
-    "next": "16.2.2",
+    "next": "16.5.1",
     "next-themes": "^0.4.6",
     "pg": "^8.22.0",
     "react": "19.2.4",
@@ -25,12 +26,11 @@
     "react-dom": "19.2.4",
     "react-hook-form": "^7.72.1",
     "react-icons": "^5.6.0",
-    "shadcn": "^4.1.2",
     "sonner": "^2.0.7",
     "tailwind-merge": "^3.5.0",
     "tw-animate-css": "^1.4.0",
     "vaul": "^1.1.2",
-    "zod": "^4.3.6"
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@tailwindcss/postcss": "^4",
@@ -40,9 +40,14 @@
     "@types/react-dom": "^19",
     "autoskills": "^0.3.6",
     "eslint": "^9",
-    "eslint-config-next": "16.2.2",
+    "eslint-config-next": "16.5.1",
+    "shadcn": "^4.24.1",
     "tailwindcss": "^4",
     "typescript": "^5",
     "vitest": "^4.1.10"
+  },
+  "overrides": {
+    "qs": "^6.17.1",
+    "eslint-plugin-react-hooks": "7.0.1"
   }
 }

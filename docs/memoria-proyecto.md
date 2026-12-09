@@ -94,7 +94,9 @@ Chile y Cuadre de Caja antes de extender otros módulos.
 - Cada ruta define opcionalmente su ID externo y el formato de la fuente:
   `Pesos CLP ×1` o `Miles de CLP ×1.000`.
 - La sincronización se ejecuta al abrir Cuadre de Caja y también se puede solicitar
-  manualmente desde la interfaz.
+  manualmente desde la interfaz. La página no espera a my-money-app: se muestra
+  con el último valor guardado y el navegador sincroniza en segundo plano (como
+  máximo una vez por minuto) y refresca al terminar.
 - Para fuentes en miles, se permiten decimales: `852,06` se convierte a `$852.060`.
 - La ruta TyA está vinculada al ID externo `7` y usa escala `×1.000`.
 - Si my-money-app falla, se conserva el último valor sincronizado y se muestra el
@@ -197,6 +199,16 @@ Chile y Cuadre de Caja antes de extender otros módulos.
   cliente, logs o repositorio.
 - Las migraciones de Cuadre de Caja son aditivas y auditables; las últimas
   relevantes son `008` a `014`.
+- Sesión web: la cookie `micaja_session` es un token firmado con HMAC (expira a
+  los 30 días) y nunca contiene la clave de acceso. Firma con
+  `MICAJA_SESSION_SECRET` o, si no existe, con `MICAJA_AUTH_TOKEN`; cambiar
+  cualquiera de las dos cierra todas las sesiones.
+- Login limitado a 5 intentos fallidos por IP cada 15 minutos (tabla
+  `auth_login_attempts`, migración `022`; sin la tabla usa un respaldo en memoria).
+- `/api/revalidate` usa su propio `MICAJA_REVALIDATE_TOKEN` (≥ 32 caracteres);
+  ya no acepta la clave de acceso web.
+- Las API devuelven mensajes de negocio, pero ocultan errores internos de
+  PostgreSQL o de configuración (`src/lib/api-errors.ts`).
 
 ## Criterio visual permanente
 

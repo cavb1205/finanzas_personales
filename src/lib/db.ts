@@ -1,3 +1,4 @@
+import { attachDatabasePool } from "@vercel/functions";
 import { Pool, type PoolConfig } from "pg";
 
 declare global {
@@ -37,9 +38,13 @@ function getPostgresConfig(): PoolConfig {
       // Node validaría "localhost" en vez del host de DATABASE_URL.
       servername: url.hostname,
     },
-    max: 5,
+    // El inicio lanza ~20 consultas en paralelo: con 10 conexiones se resuelven
+    // en menos tandas de ida y vuelta a la base.
+    max: 10,
     min: 0,
-    idleTimeoutMillis: 10_000,
+    // Conserva la conexión TLS abierta entre visitas cercanas para no repetir el
+    // saludo (varias idas y vueltas) en cada página.
+    idleTimeoutMillis: 30_000,
     connectionTimeoutMillis: 10_000,
   };
 }
@@ -47,7 +52,11 @@ function getPostgresConfig(): PoolConfig {
 /** Pool pequeño y reutilizable para funciones serverless de Vercel. */
 export function getDatabasePool(): Pool {
   if (!globalThis.micajaPostgresPool) {
-    globalThis.micajaPostgresPool = new Pool(getPostgresConfig());
+    const pool = new Pool(getPostgresConfig());
+    // Con Fluid Compute, mantiene viva la instancia hasta cerrar las conexiones
+    // inactivas en vez de dejarlas colgadas en el servidor de PostgreSQL.
+    attachDatabasePool(pool);
+    globalThis.micajaPostgresPool = pool;
   }
   return globalThis.micajaPostgresPool;
 }

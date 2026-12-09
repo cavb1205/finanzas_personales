@@ -1,31 +1,37 @@
 import { NextRequest, NextResponse } from "next/server";
+import { SESSION_COOKIE, verifySessionToken } from "@/lib/session";
 
-const COOKIE_NAME = "micaja_auth";
-
+/**
+ * Rutas que no exigen la sesión web. Cada una se compara como ruta exacta o
+ * como prefijo de carpeta (`/api/agent` cubre `/api/agent/resumen`, pero no
+ * `/api/agentes`).
+ */
 const PUBLIC_PATHS = [
   "/login",
   "/api/auth",
+  // Usa su propio token (MICAJA_REVALIDATE_TOKEN).
   "/api/revalidate",
-  "/api/prices",
-  "/api/price-history",
   // n8n authenticates this machine-to-machine endpoint with its own bearer token.
   "/api/integrations/busetas",
   // Read-only agent API (Jarvis via n8n): GET only, own bearer token (MICAJA_AGENT_TOKEN).
-  "/api/agent/",
+  "/api/agent",
 ];
+
+function isPublicPath(pathname: string): boolean {
+  return PUBLIC_PATHS.some((path) => pathname === path || pathname.startsWith(`${path}/`));
+}
 
 export function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
 
-  if (PUBLIC_PATHS.some((path) => pathname.startsWith(path))) {
+  if (isPublicPath(pathname)) {
     return NextResponse.next();
   }
 
-  const expectedToken = process.env.MICAJA_AUTH_TOKEN;
-  const isAuthenticated = Boolean(expectedToken) &&
-    request.cookies.get(COOKIE_NAME)?.value === expectedToken;
-
-  if (!isAuthenticated) {
+  if (!verifySessionToken(request.cookies.get(SESSION_COOKIE)?.value)) {
+    if (pathname.startsWith("/api/")) {
+      return NextResponse.json({ error: "No autorizado. Inicia sesión primero." }, { status: 401 });
+    }
     const loginUrl = new URL("/login", request.nextUrl);
     loginUrl.searchParams.set("from", pathname);
     return NextResponse.redirect(loginUrl);

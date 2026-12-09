@@ -1,10 +1,10 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import TransactionTable from "@/components/TransactionTable";
-import CajaChileTransactionDrawer from "./CajaChileTransactionDrawer";
 import {
   Dialog,
   DialogContent,
@@ -15,10 +15,12 @@ import {
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { FiPlus } from "react-icons/fi";
-import ExportCsvButton from "@/components/ExportCsvButton";
 import type { Transaction } from "@/lib/sheets";
 import type { CajaChileCategory } from "@/lib/finance/caja-chile-categories";
 import { rowFingerprint } from "@/lib/utils";
+
+// El formulario se descarga aparte para no cargarlo con la página.
+const CajaChileTransactionDrawer = dynamic(() => import("./CajaChileTransactionDrawer"), { ssr: false });
 
 interface Props {
   transactions: Transaction[];
@@ -86,7 +88,6 @@ export default function CajaChileCrud({ transactions, currency, categories }: Pr
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 className="text-lg font-semibold">Transacciones</h2>
         <div className="flex items-center gap-2">
-          <ExportCsvButton transactions={transactions} filename="caja-chile" />
           <Button onClick={() => setDrawerOpen(true)} className="min-h-10">
             <FiPlus aria-hidden="true" className="mr-2" size={16} />
             Registrar

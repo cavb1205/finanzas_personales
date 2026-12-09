@@ -1,7 +1,6 @@
 "use client";
 
-import MonthlyChart from "@/components/MonthlyChart";
-import TasaAhorroChart from "./TasaAhorroChart";
+import { MonthlyChart, TasaAhorroChart } from "@/components/charts/lazy";
 import type { MonthlySummary } from "@/lib/sheets";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 

@@ -140,9 +140,11 @@ async function addLog(
 }
 
 export async function getCashReconciliationOverview(): Promise<CashReconciliationOverview> {
-  const { syncMyMoneySystemCash } = await import("@/lib/finance/my-money-system-sync");
-  const systemSync = await syncMyMoneySystemCash();
-  const [accountResult, routeResult, payrollResult, workerResult, recent] = await Promise.all([
+  // No se espera a my-money-app: la página muestra el último valor guardado y el
+  // navegador pide la sincronización en segundo plano (ver CashReconciliationManager).
+  const { getMyMoneySyncStatus } = await import("@/lib/finance/my-money-system-sync");
+  const [systemSync, accountResult, routeResult, payrollResult, workerResult, recent] = await Promise.all([
+    getMyMoneySyncStatus(),
     getDatabasePool().query<BankAccountRow>(
       "SELECT id, name, balance::text, version, updated_at FROM treasury_bank_accounts WHERE is_active = TRUE ORDER BY name"
     ),

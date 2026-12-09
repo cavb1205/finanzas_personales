@@ -12,6 +12,7 @@ import {
   updateTreasuryRoute,
 } from "@/lib/finance/cash-reconciliation";
 import { FINANCE_DATA_CACHE_TAG } from "@/lib/finance";
+import { publicErrorMessage } from "@/lib/api-errors";
 
 function refreshTreasury() {
   revalidateTag(FINANCE_DATA_CACHE_TAG, { expire: 0 });
@@ -19,7 +20,7 @@ function refreshTreasury() {
 }
 
 function errorResponse(error: unknown) {
-  const message = error instanceof Error ? error.message : "No fue posible guardar el cambio";
+  const message = publicErrorMessage(error, "No fue posible guardar el cambio");
   const status = message.includes("otro dispositivo") || message.includes("con Caja sistema") ? 409 : 422;
   return NextResponse.json({ error: message }, { status });
 }

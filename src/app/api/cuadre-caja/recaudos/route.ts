@@ -10,6 +10,7 @@ import {
   updateTreasuryCollectionReport,
 } from "@/lib/finance/treasury-movements";
 import { FINANCE_DATA_CACHE_TAG } from "@/lib/finance";
+import { publicErrorMessage } from "@/lib/api-errors";
 
 function refresh() {
   revalidateTag(FINANCE_DATA_CACHE_TAG, { expire: 0 });
@@ -18,7 +19,7 @@ function refresh() {
 }
 
 function fail(error: unknown) {
-  const message = error instanceof Error ? error.message : "No fue posible guardar el recaudo";
+  const message = publicErrorMessage(error, "No fue posible guardar el recaudo");
   const status = message.includes("otro dispositivo") || message.includes("ya existe") || message.includes("ya fue pagado") ? 409 : 422;
   return NextResponse.json({ error: message }, { status });
 }

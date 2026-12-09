@@ -12,6 +12,7 @@ import {
   updateCajaChileRecurringRule,
 } from "@/lib/finance/caja-chile-recurring";
 import { FINANCE_DATA_CACHE_TAG } from "@/lib/finance";
+import { publicErrorMessage } from "@/lib/api-errors";
 
 function revalidate() {
   revalidateTag(FINANCE_DATA_CACHE_TAG, { expire: 0 });
@@ -27,7 +28,7 @@ function invalidInput(error: { flatten: () => unknown }) {
 
 function failure(error: unknown) {
   return NextResponse.json(
-    { error: error instanceof Error ? error.message : "No fue posible guardar la regla" },
+    { error: publicErrorMessage(error, "No fue posible guardar la regla") },
     { status: 422 }
   );
 }

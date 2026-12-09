@@ -8,6 +8,7 @@ import {
   realEstatePaymentSchema,
 } from "@/lib/schemas";
 import { realEstateRepository } from "@/lib/real-estate/repository";
+import { publicErrorMessage } from "@/lib/api-errors";
 
 function refresh() {
   revalidateTag(FINANCE_DATA_CACHE_TAG, { expire: 0 });
@@ -18,7 +19,7 @@ function refresh() {
 }
 
 function errorResponse(error: unknown, fallback: string) {
-  return NextResponse.json({ error: error instanceof Error ? error.message : fallback }, { status: 422 });
+  return NextResponse.json({ error: publicErrorMessage(error, fallback) }, { status: 422 });
 }
 
 export async function GET(request: NextRequest) {

@@ -69,6 +69,26 @@ async function readState(): Promise<TreasurySystemSync> {
   };
 }
 
+/**
+ * Estado de la sincronización sin llamar a my-money-app. La página de Cuadre de
+ * Caja lo usa para mostrarse de inmediato con el último valor guardado; la
+ * sincronización real se lanza después desde el navegador.
+ */
+export async function getMyMoneySyncStatus(): Promise<TreasurySystemSync> {
+  const linked = await getDatabasePool().query<{ count: string }>(
+    "SELECT COUNT(*)::text AS count FROM treasury_routes WHERE is_active = TRUE AND my_money_store_id IS NOT NULL"
+  );
+  if (Number(linked.rows[0]?.count ?? 0) === 0) return missingConfiguration();
+  let integration: ReturnType<typeof integrationConfig>;
+  try {
+    integration = integrationConfig();
+  } catch (error) {
+    return missingConfiguration(error instanceof Error ? error.message : undefined);
+  }
+  if (!integration) return missingConfiguration("Faltan las credenciales seguras de my-money-app en producción.");
+  return readState();
+}
+
 export async function syncMyMoneySystemCash(): Promise<TreasurySystemSync> {
   const linked = await getDatabasePool().query<LinkedRoute>(
     `SELECT id, name, system_cash::text, my_money_store_id, my_money_scale

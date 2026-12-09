@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId, useState, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useForm, type Resolver } from "react-hook-form";
@@ -258,6 +258,8 @@ function AmountTile({ label, value, tone = "default", icon }: { label: string; v
   return <article className={cn("rounded-2xl border p-4", tones[tone])}><div className="flex items-center justify-between gap-3"><p className="text-xs font-semibold uppercase tracking-[0.12em] text-slate-400">{label}</p><span className="text-slate-300">{icon}</span></div><p className="mt-3 font-mono text-xl font-bold tracking-tight text-white sm:text-2xl">{formatCLP(value)}</p></article>;
 }
 
+const AUTO_SYNC_MIN_INTERVAL_MS = 60_000;
+
 export default function CashReconciliationManager({ overview }: Props) {
   const router = useRouter();
   const [accountDialog, setAccountDialog] = useState<TreasuryBankAccount | null | "new">(null);
@@ -267,6 +269,25 @@ export default function CashReconciliationManager({ overview }: Props) {
   const deficit = overview.differenceAgainstSystem < 0;
   const netDeficit = overview.netLendable < 0;
   const refresh = () => router.refresh();
+  const autoSyncStarted = useRef(false);
+  const { status: syncStatus, lastAttemptAt: lastSyncAttemptAt } = overview.systemSync;
+
+  // La página se muestra con el último valor guardado; aquí se consulta
+  // my-money-app en segundo plano (máximo una vez por minuto) y se refresca.
+  useEffect(() => {
+    if (autoSyncStarted.current || syncStatus === "not_configured") return;
+    const lastAttempt = lastSyncAttemptAt ? new Date(lastSyncAttemptAt).getTime() : 0;
+    if (Date.now() - lastAttempt < AUTO_SYNC_MIN_INTERVAL_MS) return;
+    autoSyncStarted.current = true;
+    setIsSyncing(true);
+    fetch("/api/cuadre-caja/sincronizar-sistema", { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" })
+      .catch(() => null)
+      .finally(() => {
+        setIsSyncing(false);
+        router.refresh();
+      });
+  }, [syncStatus, lastSyncAttemptAt, router]);
+
   const syncSystemCash = async () => {
     setIsSyncing(true);
     try {
@@ -310,7 +331,7 @@ export default function CashReconciliationManager({ overview }: Props) {
       {overview.unpaidPayroll > 0 && <Link href="/cuadre-caja/sueldos" className="flex flex-col gap-3 rounded-2xl border border-amber-500/25 bg-amber-500/[0.06] px-4 py-3 transition-colors hover:bg-amber-500/[0.1] sm:flex-row sm:items-center sm:justify-between"><span><span className="block text-sm font-semibold text-amber-800 dark:text-amber-300">Hay sueldos pendientes por pagar</span><span className="mt-1 block text-xs text-muted-foreground">La obligación se conserva por semana hasta confirmar el pago.</span></span><span className="inline-flex min-h-10 items-center justify-center rounded-lg bg-amber-500 px-3 text-sm font-semibold text-white">Ver y pagar · {formatCLP(overview.unpaidPayroll)}</span></Link>}
 
       <section className={cn("rounded-2xl border p-4 sm:p-5", overview.systemSync.status === "configured" ? "border-sky-500/25 bg-sky-500/[0.05]" : overview.systemSync.status === "error" ? "border-rose-500/25 bg-rose-500/[0.05]" : "border-amber-500/25 bg-amber-500/[0.05]")} aria-label="Sincronización de Caja Sistema">
-        <div className="flex items-start gap-3"><span className={cn("flex size-10 shrink-0 items-center justify-center rounded-xl", overview.systemSync.status === "configured" ? "bg-sky-500/10 text-sky-700 dark:text-sky-400" : overview.systemSync.status === "error" ? "bg-rose-500/10 text-rose-700 dark:text-rose-400" : "bg-amber-500/10 text-amber-700 dark:text-amber-400")}><FiLink aria-hidden="true" size={18} /></span><div><p className="font-semibold">{overview.systemSync.status === "configured" ? `Caja Sistema sincronizada · ${overview.systemSync.syncedRoutes} ruta${overview.systemSync.syncedRoutes === 1 ? "" : "s"}` : overview.systemSync.status === "error" ? "Sincronización pendiente" : "my-money-app sin configurar"}</p><p className="mt-1 text-sm leading-5 text-muted-foreground">{overview.systemSync.status === "configured" && overview.systemSync.lastSuccessAt ? `Última consulta: ${formatUpdatedAt(overview.systemSync.lastSuccessAt)}. ` : ""}{overview.systemSync.message ?? "La Caja Sistema se actualiza al abrir este módulo."}</p></div></div>
+        <div className="flex items-start gap-3"><span className={cn("flex size-10 shrink-0 items-center justify-center rounded-xl", overview.systemSync.status === "configured" ? "bg-sky-500/10 text-sky-700 dark:text-sky-400" : overview.systemSync.status === "error" ? "bg-rose-500/10 text-rose-700 dark:text-rose-400" : "bg-amber-500/10 text-amber-700 dark:text-amber-400")}><FiLink aria-hidden="true" size={18} /></span><div><p className="font-semibold">{overview.systemSync.status === "configured" ? `Caja Sistema sincronizada · ${overview.systemSync.syncedRoutes} ruta${overview.systemSync.syncedRoutes === 1 ? "" : "s"}` : overview.systemSync.status === "error" ? "Sincronización pendiente" : "my-money-app sin configurar"}</p><p className="mt-1 text-sm leading-5 text-muted-foreground">{overview.systemSync.status === "configured" && overview.systemSync.lastSuccessAt ? `Última consulta: ${formatUpdatedAt(overview.systemSync.lastSuccessAt)}. ` : ""}{isSyncing ? "Consultando my-money-app…" : overview.systemSync.message ?? "La Caja Sistema se actualiza al abrir este módulo."}</p></div></div>
       </section>
 
       <section className={cn("rounded-2xl border p-4 sm:p-5", deficit ? "border-rose-500/25 bg-rose-500/[0.05]" : "border-emerald-500/25 bg-emerald-500/[0.05]")} aria-label="Diferencia contra sistema">

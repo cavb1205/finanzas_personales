@@ -14,6 +14,7 @@ import {
   updateCajaChileCategory,
 } from "@/lib/finance/caja-chile-categories";
 import { FINANCE_DATA_CACHE_TAG } from "@/lib/finance";
+import { publicErrorMessage } from "@/lib/api-errors";
 
 function revalidate() {
   revalidateTag(FINANCE_DATA_CACHE_TAG, { expire: 0 });
@@ -27,7 +28,7 @@ function revalidate() {
 
 function responseError(error: unknown, defaultMessage: string) {
   return NextResponse.json(
-    { error: error instanceof Error ? error.message : defaultMessage },
+    { error: publicErrorMessage(error, defaultMessage) },
     { status: 422 }
   );
 }

@@ -4,6 +4,7 @@ import { checkAuth, unauthorizedResponse } from "@/lib/auth";
 import { portfolioOperationDeleteSchema, portfolioOperationMutationSchema, portfolioOperationUpdateSchema } from "@/lib/schemas";
 import { createPortfolioAsset, createPortfolioBroker, createPortfolioOperation, deletePortfolioOperation, PortfolioOperationConflictError, updatePortfolioOperation } from "@/lib/finance/portfolio";
 import { FINANCE_DATA_CACHE_TAG } from "@/lib/finance";
+import { publicErrorMessage } from "@/lib/api-errors";
 
 export async function POST(request: NextRequest) {
   if (!checkAuth(request)) return unauthorizedResponse();
@@ -24,12 +25,12 @@ export async function POST(request: NextRequest) {
     revalidatePath("/resumen");
     return NextResponse.json({ ok: true, operation }, { status: 201 });
   } catch (error) {
-    return NextResponse.json({ error: error instanceof Error ? error.message : "No se pudo registrar la operación" }, { status: 422 });
+    return NextResponse.json({ error: publicErrorMessage(error, "No se pudo registrar la operación") }, { status: 422 });
   }
 }
 
 function mutationError(error: unknown, fallback: string): NextResponse {
-  const message = error instanceof Error ? error.message : fallback;
+  const message = publicErrorMessage(error, fallback);
   return NextResponse.json({ error: message }, { status: error instanceof PortfolioOperationConflictError ? 409 : 422 });
 }
 

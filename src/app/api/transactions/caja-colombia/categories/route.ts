@@ -13,6 +13,7 @@ import {
   updateCajaColombiaCategory,
 } from "@/lib/finance/caja-colombia-categories";
 import { FINANCE_DATA_CACHE_TAG } from "@/lib/finance";
+import { publicErrorMessage } from "@/lib/api-errors";
 
 function revalidate() {
   revalidateTag(FINANCE_DATA_CACHE_TAG, { expire: 0 });
@@ -22,7 +23,7 @@ function revalidate() {
 }
 
 function errorResponse(error: unknown, fallback: string) {
-  return NextResponse.json({ error: error instanceof Error ? error.message : fallback }, { status: 422 });
+  return NextResponse.json({ error: publicErrorMessage(error, fallback) }, { status: 422 });
 }
 
 export async function GET(request: NextRequest) {

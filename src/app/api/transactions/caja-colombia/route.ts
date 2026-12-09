@@ -7,6 +7,7 @@ import {
 import { revalidatePath, revalidateTag } from "next/cache";
 import { cashLedgerRepository, FINANCE_DATA_CACHE_TAG } from "@/lib/finance";
 import { getCajaColombiaCategoryBySlug } from "@/lib/finance/caja-colombia-categories";
+import { publicErrorMessage } from "@/lib/api-errors";
 
 function revalidate() {
   revalidateTag(FINANCE_DATA_CACHE_TAG, { expire: 0 });
@@ -53,7 +54,7 @@ export async function POST(request: NextRequest) {
   try {
     await cashLedgerRepository.createCashTransaction("colombia", await toRepositoryInput(parsed.data));
   } catch (error) {
-    return NextResponse.json({ error: error instanceof Error ? error.message : "No se pudo guardar" }, { status: 400 });
+    return NextResponse.json({ error: publicErrorMessage(error, "No se pudo guardar") }, { status: 400 });
   }
   revalidate();
   return NextResponse.json({ ok: true });
@@ -76,7 +77,7 @@ export async function PUT(request: NextRequest) {
       fingerprint,
     });
   } catch (error) {
-    return NextResponse.json({ error: error instanceof Error ? error.message : "No se pudo actualizar" }, { status: 400 });
+    return NextResponse.json({ error: publicErrorMessage(error, "No se pudo actualizar") }, { status: 400 });
   }
   revalidate();
   return NextResponse.json({ ok: true });
@@ -95,7 +96,7 @@ export async function DELETE(request: NextRequest) {
   try {
     await cashLedgerRepository.deleteCashTransaction("colombia", { rowIndex, fingerprint });
   } catch (error) {
-    return NextResponse.json({ error: error instanceof Error ? error.message : "No se pudo eliminar" }, { status: 400 });
+    return NextResponse.json({ error: publicErrorMessage(error, "No se pudo eliminar") }, { status: 400 });
   }
   revalidate();
   return NextResponse.json({ ok: true });

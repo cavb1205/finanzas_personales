@@ -5,6 +5,7 @@ import { checkAuth, unauthorizedResponse } from "@/lib/auth";
 import { FINANCE_DATA_CACHE_TAG } from "@/lib/finance";
 import { busetaEntryMutationSchema } from "@/lib/schemas";
 import { createBusetaEntry, deleteBusetaEntry, updateBusetaEntry } from "@/lib/finance/busetas";
+import { publicErrorMessage } from "@/lib/api-errors";
 
 function invalidateBusetas(): void {
   revalidateTag(FINANCE_DATA_CACHE_TAG, { expire: 0 });
@@ -21,7 +22,7 @@ export async function POST(request: NextRequest) {
     invalidateBusetas();
     return NextResponse.json({ ok: true, entry: result.entry }, { status: 201 });
   } catch (error) {
-    return NextResponse.json({ error: error instanceof Error ? error.message : "No se pudo guardar el registro" }, { status: 422 });
+    return NextResponse.json({ error: publicErrorMessage(error, "No se pudo guardar el registro") }, { status: 422 });
   }
 }
 
@@ -38,7 +39,7 @@ export async function PUT(request: NextRequest) {
     invalidateBusetas();
     return NextResponse.json({ ok: true, entry });
   } catch (error) {
-    return NextResponse.json({ error: error instanceof Error ? error.message : "No se pudo actualizar el registro" }, { status: 409 });
+    return NextResponse.json({ error: publicErrorMessage(error, "No se pudo actualizar el registro") }, { status: 409 });
   }
 }
 
@@ -52,6 +53,6 @@ export async function DELETE(request: NextRequest) {
     invalidateBusetas();
     return NextResponse.json({ ok: true });
   } catch (error) {
-    return NextResponse.json({ error: error instanceof Error ? error.message : "No se pudo eliminar el registro" }, { status: 409 });
+    return NextResponse.json({ error: publicErrorMessage(error, "No se pudo eliminar el registro") }, { status: 409 });
   }
 }

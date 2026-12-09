@@ -15,9 +15,15 @@ const CajaChileTransactionDrawer = dynamic(
   { ssr: false }
 );
 
+const BusetaDrawer = dynamic(
+  () => import("@/components/BusetaDrawer"),
+  { ssr: false }
+);
+
 export default function GlobalFab() {
   const [quickAddOpen, setQuickAddOpen] = useState(false);
   const [cajaChileOpen, setCajaChileOpen] = useState(false);
+  const [busetasOpen, setBusetasOpen] = useState(false);
   const pathname = usePathname();
   const router = useRouter();
   const isDashboard = pathname === "/";
@@ -45,6 +51,14 @@ export default function GlobalFab() {
           open={quickAddOpen}
           onOpenChange={setQuickAddOpen}
           onSelectCajaChile={() => setCajaChileOpen(true)}
+          onSelectBusetas={() => setBusetasOpen(true)}
+        />
+      )}
+      {!isCajaChile && (
+        <BusetaDrawer
+          open={busetasOpen}
+          onOpenChange={setBusetasOpen}
+          onSuccess={() => router.refresh()}
         />
       )}
       <CajaChileTransactionDrawer

@@ -6,7 +6,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { toast } from "sonner";
 import { useRouter } from "next/navigation";
-import { loanEntrySchema, busetaSchema, portafolioSchema, type LoanEntryInput, type BusetaInput, type PortafolioInput } from "@/lib/schemas";
+import { loanEntrySchema, type LoanEntryInput } from "@/lib/schemas";
 import type { LoanPersonOption } from "@/lib/loans/types";
 import {
   Drawer,
@@ -69,7 +69,7 @@ const MODULES: { id: ModuleId; label: string; sublabel: string; icon: React.Reac
   {
     id: "portafolio",
     label: "Portafolio",
-    sublabel: "Registrar operación en USD",
+    sublabel: "Abrir módulo para registrar una operación",
     icon: <FiTrendingUp size={20} />,
     color: "text-violet-400 bg-violet-500/10",
   },
@@ -355,145 +355,6 @@ function PrestamoForm({
 }
 
 // ---------------------------------------------------------------------------
-// Buseta form
-// ---------------------------------------------------------------------------
-
-const BUSETA_FIELDS: { name: keyof BusetaInput; label: string }[] = [
-  { name: "pasajeros", label: "Pasajeros" },
-  { name: "precioPasaje", label: "Precio pasaje" },
-  { name: "brutoTotal", label: "Bruto total" },
-  { name: "acpm", label: "ACPM" },
-  { name: "basico", label: "Básico" },
-  { name: "varios", label: "Varios" },
-  { name: "montajeLlanta", label: "Montaje llanta" },
-  { name: "otros", label: "Otros" },
-  { name: "totalGastos", label: "Total gastos" },
-  { name: "netoTotal", label: "Neto total" },
-];
-
-function BusetaForm({ onSubmit, isSubmitting }: { onSubmit: (d: BusetaInput) => Promise<void>; isSubmitting: boolean }) {
-  const { register, handleSubmit, setValue, control, formState: { errors } } =
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    useForm<BusetaInput>({ resolver: zodResolver(busetaSchema) as any, defaultValues: { fecha: todayDDMMYYYY(), buseta: "", ruta: "", pasajeros: 0, precioPasaje: 0, brutoTotal: 0, acpm: 0, basico: 0, varios: 0, montajeLlanta: 0, otros: 0, totalGastos: 0, netoTotal: 0, nota: "" } });
-
-  const fechaVal = useWatch({ control, name: "fecha", defaultValue: todayDDMMYYYY() });
-
-  return (
-    <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
-      <div className="grid grid-cols-2 gap-3">
-        <div className="space-y-1">
-          <label className="text-sm font-medium">Fecha</label>
-          <Input
-            type="date"
-            value={toInputDate(fechaVal)}
-            onChange={(e) => setValue("fecha", fromInputDate(e.target.value), { shouldValidate: true })}
-          />
-          {errors.fecha && <p className="text-xs text-rose-400">{errors.fecha.message}</p>}
-        </div>
-        <div className="space-y-1">
-          <label className="text-sm font-medium">Buseta</label>
-          <Input placeholder="Ej: Bus 01" {...register("buseta")} />
-          {errors.buseta && <p className="text-xs text-rose-400">{errors.buseta.message}</p>}
-        </div>
-      </div>
-      <div className="space-y-1">
-        <label className="text-sm font-medium">Ruta</label>
-        <Input placeholder="Opcional" {...register("ruta")} />
-      </div>
-      <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Ingresos</p>
-      <div className="grid grid-cols-3 gap-3">
-        {BUSETA_FIELDS.slice(0, 3).map(({ name, label }) => (
-          <div key={name} className="space-y-1">
-            <label className="text-xs font-medium text-muted-foreground">{label}</label>
-            <Input type="number" inputMode="numeric" min="0" step="1" placeholder="0" {...register(name, { valueAsNumber: true })} />
-          </div>
-        ))}
-      </div>
-      <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Gastos</p>
-      <div className="grid grid-cols-3 gap-3">
-        {BUSETA_FIELDS.slice(3, 9).map(({ name, label }) => (
-          <div key={name} className="space-y-1">
-            <label className="text-xs font-medium text-muted-foreground">{label}</label>
-            <Input type="number" inputMode="numeric" min="0" step="1" placeholder="0" {...register(name, { valueAsNumber: true })} />
-          </div>
-        ))}
-      </div>
-      <div className="space-y-1">
-        <label className="text-sm font-medium">Neto total</label>
-        <Input type="number" inputMode="numeric" step="1" placeholder="0" {...register("netoTotal", { valueAsNumber: true })} />
-      </div>
-      <div className="space-y-1">
-        <label className="text-sm font-medium">Nota</label>
-        <Input placeholder="Opcional" {...register("nota")} />
-      </div>
-      <Button type="submit" disabled={isSubmitting} className="w-full">
-        {isSubmitting ? "Guardando..." : "Registrar viaje"}
-      </Button>
-    </form>
-  );
-}
-
-// ---------------------------------------------------------------------------
-// Portafolio form
-// ---------------------------------------------------------------------------
-
-function PortafolioForm({ onSubmit, isSubmitting }: { onSubmit: (d: PortafolioInput) => Promise<void>; isSubmitting: boolean }) {
-  const { register, handleSubmit, setValue, control, formState: { errors } } =
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    useForm<PortafolioInput>({ resolver: zodResolver(portafolioSchema) as any, defaultValues: { etf: "GOOG", nombre: "", fechaCompra: todayDDMMYYYY(), cantidad: undefined, precioCompra: undefined, inversionInicial: undefined } });
-
-  const etf = useWatch({ control, name: "etf", defaultValue: "GOOG" });
-  const fechaCompraVal = useWatch({ control, name: "fechaCompra", defaultValue: todayDDMMYYYY() });
-
-  return (
-    <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
-      <div className="grid grid-cols-2 gap-3">
-        <div className="space-y-1">
-          <label className="text-sm font-medium">Activo</label>
-          <div className="flex rounded-md border border-input overflow-hidden">
-            {(["GOOG", "BTC"] as const).map((v, i) => (
-              <button key={v} type="button"
-                onClick={() => setValue("etf", v, { shouldValidate: true })}
-                className={cn("flex-1 h-8 text-xs font-medium transition-colors",
-                  i > 0 && "border-l border-input",
-                  etf === v ? "bg-primary text-primary-foreground" : "bg-transparent hover:bg-muted"
-                )}
-              >{v}</button>
-            ))}
-          </div>
-          {errors.etf && <p className="text-xs text-rose-400">{errors.etf.message}</p>}
-        </div>
-        <div className="space-y-1">
-          <label className="text-sm font-medium">Fecha compra</label>
-          <Input
-            type="date"
-            value={toInputDate(fechaCompraVal)}
-            onChange={(e) => setValue("fechaCompra", fromInputDate(e.target.value), { shouldValidate: true })}
-          />
-          {errors.fechaCompra && <p className="text-xs text-rose-400">{errors.fechaCompra.message}</p>}
-        </div>
-      </div>
-      <div className="space-y-1">
-        <label className="text-sm font-medium">Nombre / descripción</label>
-        <Input placeholder="Ej: Compra Google Q1" {...register("nombre")} />
-        {errors.nombre && <p className="text-xs text-rose-400">{errors.nombre.message}</p>}
-      </div>
-      <div className="grid grid-cols-3 gap-3">
-        {([["cantidad", "Cantidad"], ["precioCompra", "Precio (USD)"], ["inversionInicial", "Inversión (USD)"]] as const).map(([name, label]) => (
-          <div key={name} className="space-y-1">
-            <label className="text-xs font-medium text-muted-foreground">{label}</label>
-            <Input type="number" inputMode="decimal" min="0" step="any" placeholder="0.00" {...register(name, { valueAsNumber: true })} />
-          </div>
-        ))}
-      </div>
-      <Button type="submit" disabled={isSubmitting} className="w-full">
-        {isSubmitting ? "Guardando..." : "Agregar posición"}
-      </Button>
-    </form>
-  );
-}
-
-// ---------------------------------------------------------------------------
 // Main drawer
 // ---------------------------------------------------------------------------
 
@@ -501,9 +362,10 @@ interface Props {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   onSelectCajaChile: () => void;
+  onSelectBusetas: () => void;
 }
 
-export default function QuickAddDrawer({ open, onOpenChange, onSelectCajaChile }: Props) {
+export default function QuickAddDrawer({ open, onOpenChange, onSelectCajaChile, onSelectBusetas }: Props) {
   const router = useRouter();
   const [selected, setSelected] = useState<ModuleId | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -567,28 +429,6 @@ export default function QuickAddDrawer({ open, onOpenChange, onSelectCajaChile }
     }
   }
 
-  async function submitGeneric(path: string, data: object, successMsg: string) {
-    setIsSubmitting(true);
-    try {
-      const res = await fetch(path, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(data),
-      });
-      if (!res.ok) {
-        const err = await res.json().catch(() => ({}));
-        throw new Error(err?.error ?? "Error al guardar");
-      }
-      toast.success(successMsg);
-      onOpenChange(false);
-      router.refresh();
-    } catch (e) {
-      toast.error(e instanceof Error ? e.message : "Error desconocido");
-    } finally {
-      setIsSubmitting(false);
-    }
-  }
-
   const selectedModule = MODULES.find((m) => m.id === selected);
 
   return (
@@ -623,6 +463,11 @@ export default function QuickAddDrawer({ open, onOpenChange, onSelectCajaChile }
                       onSelectCajaChile();
                       return;
                     }
+                    if (mod.id === "busetas") {
+                      onOpenChange(false);
+                      onSelectBusetas();
+                      return;
+                    }
                     if (mod.id === "portafolio") {
                       onOpenChange(false);
                       router.push("/portafolio");
@@ -649,18 +494,6 @@ export default function QuickAddDrawer({ open, onOpenChange, onSelectCajaChile }
           )}
           {selected === "prestamos" && (
             <PrestamoForm onSubmit={submitPrestamo} isSubmitting={isSubmitting} />
-          )}
-          {selected === "busetas" && (
-            <BusetaForm
-              onSubmit={(d) => submitGeneric("/api/transactions/busetas", d, "Viaje registrado")}
-              isSubmitting={isSubmitting}
-            />
-          )}
-          {selected === "portafolio" && (
-            <PortafolioForm
-              onSubmit={(d) => submitGeneric("/api/transactions/portafolio", d, "Posición agregada")}
-              isSubmitting={isSubmitting}
-            />
           )}
         </div>
 

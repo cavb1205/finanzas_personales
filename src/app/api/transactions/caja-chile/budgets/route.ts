@@ -4,6 +4,7 @@ import { checkAuth, unauthorizedResponse } from "@/lib/auth";
 import { cajaChileBudgetsSchema } from "@/lib/schemas";
 import { saveCajaChileBudgets } from "@/lib/finance/caja-chile-budgets";
 import { FINANCE_DATA_CACHE_TAG } from "@/lib/finance";
+import { publicErrorMessage } from "@/lib/api-errors";
 
 export async function PUT(request: NextRequest) {
   if (!checkAuth(request)) return unauthorizedResponse();
@@ -23,7 +24,7 @@ export async function PUT(request: NextRequest) {
     revalidatePath("/resumen");
     return NextResponse.json({ ok: true });
   } catch (error) {
-    const message = error instanceof Error ? error.message : "No se pudieron guardar los presupuestos";
+    const message = publicErrorMessage(error, "No se pudieron guardar los presupuestos");
     return NextResponse.json({ error: message }, { status: 422 });
   }
 }

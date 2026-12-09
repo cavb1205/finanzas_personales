@@ -1,10 +1,10 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import TransactionTable from "@/components/TransactionTable";
-import CajaColombiaTransactionDrawer from "./CajaColombiaTransactionDrawer";
 import {
   Dialog,
   DialogContent,
@@ -14,11 +14,13 @@ import {
   DialogFooter,
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
-import ExportCsvButton from "@/components/ExportCsvButton";
 import { buttonVariants } from "@/components/ui/button";
 import { FiPlus } from "react-icons/fi";
 import type { Transaction } from "@/lib/sheets";
 import { rowFingerprint } from "@/lib/utils";
+
+// El formulario se descarga aparte para no cargarlo con la página.
+const CajaColombiaTransactionDrawer = dynamic(() => import("./CajaColombiaTransactionDrawer"), { ssr: false });
 
 interface Props {
   transactions: Transaction[];
@@ -88,7 +90,6 @@ export default function CajaColombiaGrud({ transactions, categories }: Props) {
           <h2 className="mt-1 text-lg font-semibold">Movimientos de Caja Colombia</h2>
         </div>
         <div className="flex items-center gap-2">
-          <ExportCsvButton transactions={transactions} filename="caja-colombia" />
           <button type="button" onClick={() => { setEditTx(undefined); setDrawerOpen(true); }} className={buttonVariants({ size: "sm", className: "min-h-10 gap-1.5" })}>
             <FiPlus aria-hidden="true" size={15} />
             <span className="hidden sm:inline">Nuevo</span>

@@ -2,7 +2,7 @@ import { FiClock, FiTruck } from "react-icons/fi";
 import { getBusetaSnapshot } from "@/lib/finance/busetas";
 import { Separator } from "@/components/ui/separator";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import BusetasCharts from "./BusetasCharts";
+import { BusetasCharts } from "@/components/charts/lazy";
 import BusetasMes from "./BusetasMes";
 import BusetasOverview from "./BusetasOverview";
 import EmptyState from "@/components/EmptyState";

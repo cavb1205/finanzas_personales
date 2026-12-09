@@ -12,6 +12,7 @@ import {
   updateTreasuryDailyReconciliation,
 } from "@/lib/finance/treasury-daily-reconciliation";
 import { FINANCE_DATA_CACHE_TAG } from "@/lib/finance";
+import { publicErrorMessage } from "@/lib/api-errors";
 
 function refresh() {
   revalidateTag(FINANCE_DATA_CACHE_TAG, { expire: 0 });
@@ -19,7 +20,7 @@ function refresh() {
 }
 
 function errorResponse(error: unknown) {
-  const message = error instanceof Error ? error.message : "No fue posible guardar el cierre";
+  const message = publicErrorMessage(error, "No fue posible guardar el cierre");
   const status = message.includes("otro dispositivo") || message.includes("ya tiene un cierre") ? 409 : 422;
   return NextResponse.json({ error: message }, { status });
 }

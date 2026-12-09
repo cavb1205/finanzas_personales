@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { revalidatePath, revalidateTag } from "next/cache";
-import { verifyToken } from "@/lib/auth";
+import { constantTimeEquals } from "@/lib/session";
 import { SHEETS_CACHE_TAG } from "@/lib/sheets";
 
 const REVALIDATABLE_PATHS = [
@@ -14,6 +14,16 @@ const REVALIDATABLE_PATHS = [
   "/cuadre-caja",
 ] as const;
 
+/**
+ * Usa MICAJA_REVALIDATE_TOKEN (mínimo 32 caracteres), independiente de la clave
+ * de acceso web, para que los scripts o n8n nunca manejen esa clave.
+ */
+function revalidateTokenMatches(token: string | null): boolean {
+  const expected = process.env.MICAJA_REVALIDATE_TOKEN;
+  if (!expected || expected.length < 32 || !token) return false;
+  return constantTimeEquals(token, expected);
+}
+
 export async function POST(request: NextRequest) {
   try {
     const authHeader = request.headers.get("authorization");
@@ -21,7 +31,7 @@ export async function POST(request: NextRequest) {
       ? authHeader.slice(7)
       : null;
 
-    if (!token || !verifyToken(token)) {
+    if (!revalidateTokenMatches(token)) {
       return NextResponse.json({ error: "No autorizado" }, { status: 401 });
     }
 

@@ -1,5 +1,6 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
@@ -7,7 +8,6 @@ import { FiEdit2, FiMoreVertical, FiPlus, FiTrash2 } from "react-icons/fi";
 import type { LoanEntry, LoanPersonOption, LoanPersonSummary } from "@/lib/loans/types";
 import { formatCOP } from "@/lib/format";
 import { rowFingerprint } from "@/lib/utils";
-import PrestamoDrawer from "@/components/PrestamoDrawer";
 import EmptyState from "@/components/EmptyState";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -16,6 +16,9 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { cn } from "@/lib/utils";
+
+// El formulario se descarga aparte para no cargarlo con la página.
+const PrestamoDrawer = dynamic(() => import("@/components/PrestamoDrawer"), { ssr: false });
 
 interface Props {
   movimientos: LoanEntry[];

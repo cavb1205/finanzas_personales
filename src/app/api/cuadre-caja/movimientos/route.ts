@@ -4,6 +4,7 @@ import { checkAuth, unauthorizedResponse } from "@/lib/auth";
 import { treasuryCashMovementMutationSchema, treasuryCashMovementSchema } from "@/lib/schemas";
 import { createTreasuryCashMovement, updateTreasuryCashMovement } from "@/lib/finance/treasury-movements";
 import { FINANCE_DATA_CACHE_TAG } from "@/lib/finance";
+import { publicErrorMessage } from "@/lib/api-errors";
 
 function refresh() {
   revalidateTag(FINANCE_DATA_CACHE_TAG, { expire: 0 });
@@ -20,7 +21,7 @@ export async function POST(request: NextRequest) {
     refresh();
     return NextResponse.json({ ok: true }, { status: 201 });
   } catch (error) {
-    const message = error instanceof Error ? error.message : "No fue posible guardar el movimiento";
+    const message = publicErrorMessage(error, "No fue posible guardar el movimiento");
     const status = message.includes("saldo suficiente") ? 409 : 422;
     return NextResponse.json({ error: message }, { status });
   }
@@ -36,7 +37,7 @@ export async function PUT(request: NextRequest) {
     refresh();
     return NextResponse.json({ ok: true });
   } catch (error) {
-    const message = error instanceof Error ? error.message : "No fue posible corregir el movimiento";
+    const message = publicErrorMessage(error, "No fue posible corregir el movimiento");
     const status = message.includes("saldo suficiente") || message.includes("otro dispositivo") ? 409 : 422;
     return NextResponse.json({ error: message }, { status });
   }

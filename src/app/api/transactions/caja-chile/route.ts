@@ -11,6 +11,7 @@ import { cashLedgerRepository, FINANCE_DATA_CACHE_TAG } from "@/lib/finance";
 import type { CategorizedCashTransactionInput } from "@/lib/finance/cash-ledger-repository";
 import { CAJA_CHILE_CATEGORY_SEEDS } from "@/lib/finance/caja-chile-taxonomy";
 import { getDatabasePool } from "@/lib/db";
+import { publicErrorMessage } from "@/lib/api-errors";
 
 type CashCategoryRecord = {
   id: string;
@@ -27,7 +28,7 @@ function revalidate() {
 }
 
 function mutationErrorResponse(error: unknown) {
-  const message = error instanceof Error ? error.message : "No fue posible guardar el movimiento";
+  const message = publicErrorMessage(error, "No fue posible guardar el movimiento");
   const isConflict = message.includes("modificado externamente") || message.includes("ya no existe");
   const isInvalidCategory = error instanceof InvalidCategoryError;
   return NextResponse.json(
