@@ -150,9 +150,9 @@ export default function BusetasOverview({ entries, monthly, pendingCount }: Prop
               </div>
               <p className={cn("mt-1 text-3xl font-semibold tracking-tight sm:text-4xl", moneyTone(neto))}>{formatCOP(neto)}</p>
               <div className="mt-5 grid grid-cols-2 gap-4 border-t border-white/10 pt-4 sm:grid-cols-3">
-                <div><p className="text-xs text-slate-500">Ingreso bruto</p><p className="mt-1 font-mono text-sm text-white">{formatCOP(bruto)}</p></div>
-                <div><p className="text-xs text-slate-500">Gastos</p><p className="mt-1 font-mono text-sm text-rose-200">{formatCOP(gastos)}</p></div>
-                <div className="col-span-2 sm:col-span-1"><p className="text-xs text-slate-500">Margen operativo</p><p className="mt-1 font-mono text-sm text-amber-200">{margin.toFixed(1)}%</p></div>
+                <div><p className="text-xs text-slate-400">Ingreso bruto</p><p className="mt-1 font-mono text-sm text-white">{formatCOP(bruto)}</p></div>
+                <div><p className="text-xs text-slate-400">Gastos</p><p className="mt-1 font-mono text-sm text-rose-200">{formatCOP(gastos)}</p></div>
+                <div className="col-span-2 sm:col-span-1"><p className="text-xs text-slate-400">Margen operativo</p><p className="mt-1 font-mono text-sm text-amber-200">{margin.toFixed(1)}%</p></div>
               </div>
             </div>
 
@@ -160,7 +160,7 @@ export default function BusetasOverview({ entries, monthly, pendingCount }: Prop
               <div className="flex items-center gap-2 text-xs font-medium uppercase tracking-[0.16em] text-slate-400"><FiClock size={14} /> Último reporte</div>
               {latest ? (
                 <div className="mt-5 space-y-4">
-                  <div className="flex items-end justify-between gap-3"><div><p className="text-2xl font-semibold text-white">{latest.fecha}</p><p className="mt-1 text-sm text-slate-400">Buseta {latest.buseta || "—"} · Ruta {latest.ruta || "—"}</p></div><span className={cn("rounded-full px-2 py-1 text-[11px]", latest.status === "confirmed" ? "bg-emerald-400/15 text-emerald-200" : "bg-amber-400/15 text-amber-200")}>{statusLabel(latest.status)}</span></div>
+                  <div className="flex items-end justify-between gap-3"><div><p className="text-2xl font-semibold text-white">{latest.fecha}</p><p className="mt-1 text-sm text-slate-400">Buseta {latest.buseta || "—"} · Ruta {latest.ruta || "—"}</p></div><span className={cn("rounded-full px-2 py-1 text-xs", latest.status === "confirmed" ? "bg-emerald-400/15 text-emerald-200" : "bg-amber-400/15 text-amber-200")}>{statusLabel(latest.status)}</span></div>
                   <div className="flex items-center justify-between border-t border-white/10 pt-3"><span className="text-sm text-slate-400">Neto del registro</span><span className={cn("font-mono text-lg font-semibold", moneyTone(latest.netoTotal))}>{formatCOP(latest.netoTotal)}</span></div>
                 </div>
               ) : <p className="mt-5 text-sm text-slate-400">Aún no hay reportes recibidos.</p>}

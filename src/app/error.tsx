@@ -22,11 +22,11 @@ export default function GlobalError({
       <div className="space-y-2">
         <p className="text-lg font-medium">Algo salió mal</p>
         <p className="text-sm text-muted-foreground max-w-sm">
-          No se pudieron cargar los datos. Puede ser un problema temporal con
-          Google Sheets o la conexión.
+          No se pudieron cargar los datos. Suele ser un corte momentáneo de la
+          conexión: revisa tu internet y toca Reintentar.
         </p>
         {error.digest && (
-          <p className="text-xs font-mono text-muted-foreground/50">
+          <p className="text-xs font-mono text-muted-foreground">
             ref: {error.digest}
           </p>
         )}

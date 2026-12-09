@@ -1,504 +1,63 @@
 "use client";
 
-import { useState, useEffect } from "react";
-import { useForm, useWatch } from "react-hook-form";
-import { zodResolver } from "@hookform/resolvers/zod";
-import { z } from "zod";
-import { toast } from "sonner";
-import { useRouter } from "next/navigation";
-import { loanEntrySchema, type LoanEntryInput } from "@/lib/schemas";
-import type { LoanPersonOption } from "@/lib/loans/types";
-import {
-  Drawer,
-  DrawerContent,
-  DrawerHeader,
-  DrawerTitle,
-  DrawerFooter,
-} from "@/components/ui/drawer";
+import { FiDollarSign, FiGlobe, FiTrendingUp, FiTruck, FiUsers, FiChevronRight } from "react-icons/fi";
+import type { IconType } from "react-icons";
+import { Drawer, DrawerContent, DrawerDescription, DrawerFooter, DrawerHeader, DrawerTitle } from "@/components/ui/drawer";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { cn } from "@/lib/utils";
-import {
-  CAJA_COLOMBIA_CATEGORIES,
-  CAJA_COLOMBIA_WALLETS,
-} from "@/lib/finance/caja-colombia-taxonomy";
-import {
-  FiDollarSign,
-  FiGlobe,
-  FiUsers,
-  FiTruck,
-  FiTrendingUp,
-  FiChevronLeft,
-} from "react-icons/fi";
 
-// ---------------------------------------------------------------------------
-// Module definitions
-// ---------------------------------------------------------------------------
+/**
+ * Selector del botón "+" en Inicio. No contiene formularios propios: cada
+ * opción abre el mismo formulario que usa su módulo, para que los datos, las
+ * categorías y las validaciones sean siempre las mismas.
+ */
+export type QuickAddModule = "caja-chile" | "caja-colombia" | "prestamos" | "busetas" | "portafolio";
 
-type ModuleId = "caja-chile" | "caja-colombia" | "prestamos" | "busetas" | "portafolio";
-
-const MODULES: { id: ModuleId; label: string; sublabel: string; icon: React.ReactNode; color: string }[] = [
-  {
-    id: "caja-chile",
-    label: "Caja Chile",
-    sublabel: "Ingresos y gastos CLP",
-    icon: <FiDollarSign size={20} />,
-    color: "text-blue-400 bg-blue-500/10",
-  },
-  {
-    id: "caja-colombia",
-    label: "Caja Colombia",
-    sublabel: "Ingresos y gastos COP",
-    icon: <FiGlobe size={20} />,
-    color: "text-emerald-400 bg-emerald-500/10",
-  },
-  {
-    id: "prestamos",
-    label: "Préstamos",
-    sublabel: "Registrar préstamo o abono",
-    icon: <FiUsers size={20} />,
-    color: "text-amber-400 bg-amber-500/10",
-  },
-  {
-    id: "busetas",
-    label: "Busetas",
-    sublabel: "Registrar viaje del día",
-    icon: <FiTruck size={20} />,
-    color: "text-indigo-400 bg-indigo-500/10",
-  },
-  {
-    id: "portafolio",
-    label: "Portafolio",
-    sublabel: "Abrir módulo para registrar una operación",
-    icon: <FiTrendingUp size={20} />,
-    color: "text-violet-400 bg-violet-500/10",
-  },
+const MODULES: { id: QuickAddModule; label: string; detail: string; icon: IconType; color: string }[] = [
+  { id: "caja-chile", label: "Caja Chile", detail: "Ingreso o gasto en pesos chilenos (CLP)", icon: FiDollarSign, color: "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400" },
+  { id: "caja-colombia", label: "Caja Colombia", detail: "Ingreso o gasto en pesos colombianos (COP)", icon: FiGlobe, color: "bg-sky-500/10 text-sky-600 dark:text-sky-400" },
+  { id: "busetas", label: "Busetas", detail: "Viaje del día: pasajeros, tarifa y gastos", icon: FiTruck, color: "bg-amber-500/10 text-amber-600 dark:text-amber-400" },
+  { id: "prestamos", label: "Préstamos", detail: "Dinero prestado o abono recibido (COP)", icon: FiUsers, color: "bg-violet-500/10 text-violet-600 dark:text-violet-400" },
+  { id: "portafolio", label: "Portafolio", detail: "Compra o venta de inversiones (USD)", icon: FiTrendingUp, color: "bg-indigo-500/10 text-indigo-600 dark:text-indigo-400" },
 ];
-
-// ---------------------------------------------------------------------------
-// Constants
-// ---------------------------------------------------------------------------
-
-// ---------------------------------------------------------------------------
-// Schemas
-// ---------------------------------------------------------------------------
-
-const cajaColombiaFormSchema = z.object({
-  fecha: z.string().min(1, "Requerido"),
-  movementKind: z.enum(["income", "expense"]),
-  categorySlug: z.enum([
-    "loan-payment-received",
-    "remittance-received",
-    "other-income",
-    "loan-disbursed",
-    "remittance-sent",
-    "personal-expense",
-    "work-expense",
-    "cash-adjustment-out",
-    "other-expense",
-  ]),
-  walletSlug: z.enum(["bank", "cash"]),
-  descripcion: z.string().min(1, "Descripción requerida").max(200),
-  monto: z.number().positive("Debe ser mayor a 0"),
-});
-
-type CajaColombiaFormValues = z.infer<typeof cajaColombiaFormSchema>;
-
-function todayDDMMYYYY(): string {
-  const d = new Date();
-  return `${String(d.getDate()).padStart(2, "0")}/${String(d.getMonth() + 1).padStart(2, "0")}/${d.getFullYear()}`;
-}
-
-/** DD/MM/YYYY → YYYY-MM-DD (para input type="date") */
-function toInputDate(ddmmyyyy: string): string {
-  const [dd, mm, yyyy] = ddmmyyyy.split("/");
-  if (!dd || !mm || !yyyy) return "";
-  return `${yyyy}-${mm}-${dd}`;
-}
-
-/** YYYY-MM-DD → DD/MM/YYYY (para guardar en sheet) */
-function fromInputDate(yyyymmdd: string): string {
-  const [yyyy, mm, dd] = yyyymmdd.split("-");
-  if (!dd || !mm || !yyyy) return "";
-  return `${dd}/${mm}/${yyyy}`;
-}
-
-// ---------------------------------------------------------------------------
-// Caja Colombia form
-// ---------------------------------------------------------------------------
-
-function CajaColombiaForm({
-  onSubmit,
-  isSubmitting,
-}: {
-  onSubmit: (data: CajaColombiaFormValues) => Promise<void>;
-  isSubmitting: boolean;
-}) {
-  const { register, handleSubmit, setValue, control, formState: { errors } } =
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    useForm<CajaColombiaFormValues>({ resolver: zodResolver(cajaColombiaFormSchema) as any, defaultValues: { fecha: todayDDMMYYYY(), movementKind: "expense", categorySlug: "other-expense", walletSlug: "bank", descripcion: "" } });
-
-  const movementKind = useWatch({ control, name: "movementKind", defaultValue: "expense" });
-  const categorySlug = useWatch({ control, name: "categorySlug", defaultValue: "other-expense" });
-  const walletSlug = useWatch({ control, name: "walletSlug", defaultValue: "bank" });
-  const fechaVal = useWatch({ control, name: "fecha", defaultValue: todayDDMMYYYY() });
-  const categories = CAJA_COLOMBIA_CATEGORIES.filter((category) => category.kind === movementKind);
-
-  return (
-    <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
-      <div className="space-y-1">
-        <label className="text-sm font-medium">Fecha</label>
-        <Input
-          type="date"
-          value={toInputDate(fechaVal)}
-          onChange={(e) => setValue("fecha", fromInputDate(e.target.value), { shouldValidate: true })}
-        />
-        {errors.fecha && <p className="text-xs text-rose-400">{errors.fecha.message}</p>}
-      </div>
-
-      <div className="space-y-1">
-        <label className="text-sm font-medium">Tipo</label>
-        <div className="flex rounded-md border border-input overflow-hidden">
-          {(["income", "expense"] as const).map((kind, i) => (
-            <button key={kind} type="button"
-              onClick={() => {
-                setValue("movementKind", kind, { shouldValidate: true });
-                setValue("categorySlug", kind === "income" ? "other-income" : "other-expense", { shouldValidate: true });
-              }}
-              className={cn("flex-1 h-8 px-1 text-xs font-medium transition-colors",
-                i > 0 && "border-l border-input",
-                movementKind === kind ? "bg-primary text-primary-foreground" : "bg-transparent hover:bg-muted"
-              )}
-            >{kind === "income" ? "Ingreso" : "Egreso"}</button>
-          ))}
-        </div>
-        {errors.movementKind && <p className="text-xs text-rose-400">{errors.movementKind.message}</p>}
-      </div>
-
-      <div className="space-y-1">
-        <label className="text-sm font-medium">Categoría</label>
-        <select
-          className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm"
-          value={categorySlug}
-          onChange={(event) => setValue("categorySlug", event.target.value as CajaColombiaFormValues["categorySlug"], { shouldValidate: true })}
-        >
-          {categories.map((category) => <option key={category.slug} value={category.slug}>{category.name}</option>)}
-        </select>
-        {errors.categorySlug && <p className="text-xs text-rose-400">{errors.categorySlug.message}</p>}
-      </div>
-
-      <div className="space-y-1">
-        <label className="text-sm font-medium">¿Dónde está el dinero?</label>
-        <div className="grid grid-cols-2 gap-2">
-          {CAJA_COLOMBIA_WALLETS.map((wallet) => (
-            <button
-              key={wallet.slug}
-              type="button"
-              onClick={() => setValue("walletSlug", wallet.slug, { shouldValidate: true })}
-              className={cn("min-h-11 rounded-lg border px-3 text-left text-sm transition-colors", walletSlug === wallet.slug ? "border-primary bg-primary/10 text-primary" : "border-input hover:bg-muted")}
-            >
-              <span className="block font-medium">{wallet.label}</span>
-              <span className="block text-xs text-muted-foreground">{wallet.detail}</span>
-            </button>
-          ))}
-        </div>
-        {errors.walletSlug && <p className="text-xs text-rose-400">{errors.walletSlug.message}</p>}
-      </div>
-
-      <div className="space-y-1">
-        <label className="text-sm font-medium">Descripción</label>
-        <Input placeholder="Ej: Mercado" {...register("descripcion")} />
-        {errors.descripcion && <p className="text-xs text-rose-400">{errors.descripcion.message}</p>}
-      </div>
-
-      <div className="space-y-1">
-        <label className="text-sm font-medium">Monto (COP $)</label>
-        <Input
-          type="number"
-          inputMode="numeric"
-          min="1"
-          step="1"
-          placeholder="0"
-          {...register("monto", { valueAsNumber: true })}
-        />
-        {errors.monto && <p className="text-xs text-rose-400">{errors.monto.message}</p>}
-      </div>
-
-      <Button type="submit" disabled={isSubmitting} className="w-full">
-        {isSubmitting ? "Guardando..." : "Agregar transacción"}
-      </Button>
-    </form>
-  );
-}
-
-// ---------------------------------------------------------------------------
-// Prestamo form
-// ---------------------------------------------------------------------------
-
-function PrestamoForm({
-  onSubmit,
-  isSubmitting,
-}: {
-  onSubmit: (data: LoanEntryInput) => Promise<void>;
-  isSubmitting: boolean;
-}) {
-  const [people, setPeople] = useState<LoanPersonOption[]>([]);
-  const { register, handleSubmit, setValue, control, formState: { errors } } =
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    useForm<LoanEntryInput>({ resolver: zodResolver(loanEntrySchema) as any, defaultValues: { fecha: todayDDMMYYYY(), personId: undefined, persona: "", direction: "receivable", entryType: "loan", monto: 0, observaciones: "" } });
-
-  useEffect(() => {
-    let active = true;
-    fetch("/api/transactions/prestamos", { credentials: "same-origin" })
-      .then((response) => response.ok ? response.json() : Promise.reject(new Error("No fue posible cargar las personas")))
-      .then((body: { people?: LoanPersonOption[] }) => {
-        if (active) setPeople(Array.isArray(body.people) ? body.people : []);
-      })
-      .catch(() => {
-        if (active) setPeople([]);
-      });
-    return () => { active = false; };
-  }, []);
-
-  const direction = useWatch({ control, name: "direction", defaultValue: "receivable" });
-  const entryType = useWatch({ control, name: "entryType", defaultValue: "loan" });
-  const personId = useWatch({ control, name: "personId" });
-  const fechaVal = useWatch({ control, name: "fecha", defaultValue: todayDDMMYYYY() });
-
-  return (
-    <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
-      <div className="space-y-1">
-        <label className="text-sm font-medium">Fecha</label>
-        <Input
-          type="date"
-          value={toInputDate(fechaVal)}
-          onChange={(e) => setValue("fecha", fromInputDate(e.target.value), { shouldValidate: true })}
-        />
-        {errors.fecha && <p className="text-xs text-rose-400">{errors.fecha.message}</p>}
-      </div>
-
-      <div className="space-y-1">
-        <label className="text-sm font-medium">Persona</label>
-        <select
-          aria-label="Persona del movimiento"
-          value={personId ? String(personId) : ""}
-          onChange={(event) => {
-            const selectedId = event.target.value ? Number(event.target.value) : undefined;
-            setValue("personId", selectedId, { shouldValidate: true });
-            const selectedPerson = people.find((person) => person.id === selectedId);
-            setValue("persona", selectedPerson?.name ?? "", { shouldValidate: true });
-          }}
-          className="flex h-10 w-full rounded-md border border-input bg-background px-3 text-sm outline-none focus:ring-2 focus:ring-ring"
-        >
-          <option value="" disabled={entryType === "payment"}>Nueva persona…</option>
-          {people.map((person) => <option key={person.id} value={person.id}>{person.name}</option>)}
-        </select>
-        {!personId && entryType === "loan" && <Input placeholder="Nombre de la nueva persona" autoComplete="off" {...register("persona")} />}
-        {!personId && entryType === "payment" && <p className="rounded-lg bg-amber-500/10 px-3 py-2 text-xs text-amber-700 dark:text-amber-300">Selecciona una persona existente para aplicar el abono.</p>}
-        {personId && <p className="text-xs text-muted-foreground">Persona existente seleccionada.</p>}
-        {errors.persona && <p className="text-xs text-rose-400">{errors.persona.message}</p>}
-        {errors.personId && <p className="text-xs text-rose-400">{errors.personId.message}</p>}
-      </div>
-
-      <div className="space-y-1">
-        <label className="text-sm font-medium">Relación</label>
-        <div className="flex rounded-md border border-input overflow-hidden">
-          {(["receivable", "payable"] as const).map((value, i) => (
-            <button key={value} type="button"
-              onClick={() => setValue("direction", value, { shouldValidate: true })}
-              className={cn("flex-1 h-8 px-1 text-xs font-medium transition-colors",
-                i > 0 && "border-l border-input",
-                direction === value ? "bg-primary text-primary-foreground" : "bg-transparent hover:bg-muted"
-              )}
-            >{value === "receivable" ? "Me deben" : "Yo debo"}</button>
-          ))}
-        </div>
-        {errors.direction && <p className="text-xs text-rose-400">{errors.direction.message}</p>}
-      </div>
-
-      <div className="space-y-1">
-        <label className="text-sm font-medium">Tipo</label>
-        <div className="flex rounded-md border border-input overflow-hidden">
-          {(["loan", "payment"] as const).map((value, i) => (
-            <button key={value} type="button" onClick={() => setValue("entryType", value, { shouldValidate: true })} className={cn("flex-1 h-8 px-1 text-xs font-medium transition-colors", i > 0 && "border-l border-input", entryType === value ? "bg-primary text-primary-foreground" : "bg-transparent hover:bg-muted")}>{value === "loan" ? "Préstamo" : "Abono"}</button>
-          ))}
-        </div>
-        {errors.entryType && <p className="text-xs text-rose-400">{errors.entryType.message}</p>}
-        {entryType === "payment" && !personId && <p className="text-xs text-amber-500">Para un abono selecciona una persona existente; así se descuenta de la deuda correcta.</p>}
-      </div>
-
-      <div>
-        <div className="space-y-1">
-          <label className="text-sm font-medium">Monto (COP)</label>
-          <Input
-            type="number"
-            inputMode="numeric"
-            min="1"
-            step="1"
-            placeholder="0"
-            {...register("monto", { valueAsNumber: true })}
-          />
-          {errors.monto && <p className="text-xs text-rose-400">{errors.monto.message}</p>}
-        </div>
-      </div>
-
-      <div className="space-y-1">
-        <label className="text-sm font-medium">Observaciones</label>
-        <Input placeholder="Opcional" {...register("observaciones")} />
-      </div>
-
-      <Button type="submit" disabled={isSubmitting} className="w-full">
-        {isSubmitting ? "Guardando..." : "Registrar movimiento"}
-      </Button>
-    </form>
-  );
-}
-
-// ---------------------------------------------------------------------------
-// Main drawer
-// ---------------------------------------------------------------------------
 
 interface Props {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  onSelectCajaChile: () => void;
-  onSelectBusetas: () => void;
+  onSelect: (module: QuickAddModule) => void;
 }
 
-export default function QuickAddDrawer({ open, onOpenChange, onSelectCajaChile, onSelectBusetas }: Props) {
-  const router = useRouter();
-  const [selected, setSelected] = useState<ModuleId | null>(null);
-  const [isSubmitting, setIsSubmitting] = useState(false);
-
-  useEffect(() => {
-    if (open) setSelected(null);
-  }, [open]);
-
-  async function submitCajaColombia(data: CajaColombiaFormValues) {
-    await submitCaja("caja-colombia", {
-      fecha: data.fecha,
-      movementKind: data.movementKind,
-      categorySlug: data.categorySlug,
-      walletSlug: data.walletSlug,
-      descripcion: data.descripcion,
-      monto: data.monto,
-    });
-  }
-
-  async function submitCaja(moduleId: "caja-chile" | "caja-colombia", payload: object) {
-    setIsSubmitting(true);
-    try {
-      const res = await fetch(`/api/transactions/${moduleId}`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload),
-      });
-      if (!res.ok) {
-        const err = await res.json().catch(() => ({}));
-        throw new Error(err?.error ?? "Error al guardar");
-      }
-      toast.success("Transacción agregada");
-      onOpenChange(false);
-      router.refresh();
-    } catch (e) {
-      toast.error(e instanceof Error ? e.message : "Error desconocido");
-    } finally {
-      setIsSubmitting(false);
-    }
-  }
-
-  async function submitPrestamo(data: LoanEntryInput) {
-    setIsSubmitting(true);
-    try {
-      const res = await fetch("/api/transactions/prestamos", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(data),
-      });
-      if (!res.ok) {
-        const err = await res.json().catch(() => ({}));
-        throw new Error(err?.error ?? "Error al guardar");
-      }
-      toast.success("Préstamo registrado");
-      onOpenChange(false);
-      router.refresh();
-    } catch (e) {
-      toast.error(e instanceof Error ? e.message : "Error desconocido");
-    } finally {
-      setIsSubmitting(false);
-    }
-  }
-
-  const selectedModule = MODULES.find((m) => m.id === selected);
-
+export default function QuickAddDrawer({ open, onOpenChange, onSelect }: Props) {
   return (
     <Drawer open={open} onOpenChange={onOpenChange}>
       <DrawerContent>
         <DrawerHeader>
-          {selected ? (
-            <div className="flex items-center gap-2">
-              <button
-                onClick={() => setSelected(null)}
-                className="flex h-7 w-7 items-center justify-center rounded-full hover:bg-muted transition-colors text-muted-foreground hover:text-foreground"
-                aria-label="Volver"
-              >
-                <FiChevronLeft size={18} />
-              </button>
-              <DrawerTitle>{selectedModule?.label}</DrawerTitle>
-            </div>
-          ) : (
-            <DrawerTitle>¿Dónde registrar?</DrawerTitle>
-          )}
+          <DrawerTitle>¿Qué quieres registrar?</DrawerTitle>
+          <DrawerDescription>Elige dónde va el movimiento. Cada moneda se guarda por separado.</DrawerDescription>
         </DrawerHeader>
-
-        <div className="px-4 pb-2 overflow-y-auto">
-          {!selected && (
-            <div className="space-y-2">
-              {MODULES.map((mod) => (
-                <button
-                  key={mod.id}
-                  onClick={() => {
-                    if (mod.id === "caja-chile") {
-                      onOpenChange(false);
-                      onSelectCajaChile();
-                      return;
-                    }
-                    if (mod.id === "busetas") {
-                      onOpenChange(false);
-                      onSelectBusetas();
-                      return;
-                    }
-                    if (mod.id === "portafolio") {
-                      onOpenChange(false);
-                      router.push("/portafolio");
-                      return;
-                    }
-                    setSelected(mod.id);
-                  }}
-                  className="w-full flex items-center gap-3 rounded-xl border border-border p-4 text-left hover:bg-muted/50 active:scale-[0.98] transition-all"
-                >
-                  <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full ${mod.color}`}>
-                    {mod.icon}
-                  </span>
-                  <div>
-                    <p className="font-medium text-sm">{mod.label}</p>
-                    <p className="text-xs text-muted-foreground">{mod.sublabel}</p>
-                  </div>
-                </button>
-              ))}
-            </div>
-          )}
-
-          {selected === "caja-colombia" && (
-            <CajaColombiaForm onSubmit={submitCajaColombia} isSubmitting={isSubmitting} />
-          )}
-          {selected === "prestamos" && (
-            <PrestamoForm onSubmit={submitPrestamo} isSubmitting={isSubmitting} />
-          )}
+        <div className="space-y-2 overflow-y-auto px-4 pb-2">
+          {MODULES.map(({ id, label, detail, icon: Icon, color }) => (
+            <button
+              key={id}
+              type="button"
+              onClick={() => {
+                onOpenChange(false);
+                onSelect(id);
+              }}
+              className="flex min-h-16 w-full items-center gap-3 rounded-xl border border-border p-3 text-left transition-colors hover:bg-muted/50 active:scale-[0.99]"
+            >
+              <span className={`flex size-10 shrink-0 items-center justify-center rounded-xl ${color}`}>
+                <Icon size={19} aria-hidden="true" />
+              </span>
+              <span className="min-w-0 flex-1">
+                <span className="block text-sm font-semibold">{label}</span>
+                <span className="block text-xs text-muted-foreground">{detail}</span>
+              </span>
+              <FiChevronRight aria-hidden="true" className="shrink-0 text-muted-foreground" />
+            </button>
+          ))}
         </div>
-
         <DrawerFooter>
-          <Button variant="outline" onClick={() => onOpenChange(false)} className="w-full">
+          <Button variant="outline" onClick={() => onOpenChange(false)} className="min-h-11 w-full">
             Cancelar
           </Button>
         </DrawerFooter>

@@ -55,7 +55,7 @@ export default function LoginPage() {
             </span>
             <div>
               <p className="text-lg font-bold tracking-tight">MiCaja</p>
-              <p className="text-[0.65rem] font-medium uppercase tracking-[0.18em] text-slate-500">Control financiero</p>
+              <p className="text-xs font-medium uppercase tracking-[0.18em] text-slate-400">Control financiero</p>
             </div>
           </div>
 
@@ -67,17 +67,17 @@ export default function LoginPage() {
               <div className="rounded-2xl border border-white/10 bg-white/[0.05] p-4">
                 <FiShield className="mb-5 text-emerald-300" size={18} aria-hidden="true" />
                 <p className="text-sm font-semibold">Sesión privada</p>
-                <p className="mt-1 text-xs leading-5 text-slate-500">Acceso protegido para tus datos.</p>
+                <p className="mt-1 text-xs leading-5 text-slate-400">Acceso protegido para tus datos.</p>
               </div>
               <div className="rounded-2xl border border-white/10 bg-white/[0.05] p-4">
                 <FiActivity className="mb-5 text-sky-300" size={18} aria-hidden="true" />
                 <p className="text-sm font-semibold">Vista clara</p>
-                <p className="mt-1 text-xs leading-5 text-slate-500">Decisiones rápidas desde cualquier dispositivo.</p>
+                <p className="mt-1 text-xs leading-5 text-slate-400">Decisiones rápidas desde cualquier dispositivo.</p>
               </div>
             </div>
           </div>
 
-          <p className="text-xs text-slate-600">MiCaja · Finanzas personales multi-país</p>
+          <p className="text-xs text-slate-400">MiCaja · Finanzas personales multi-país</p>
         </section>
 
         <section className="flex min-h-screen items-center justify-center px-5 py-10 sm:px-8">
@@ -88,7 +88,7 @@ export default function LoginPage() {
               </span>
               <div>
                 <p className="font-bold tracking-tight">MiCaja</p>
-                <p className="text-[0.62rem] uppercase tracking-[0.16em] text-slate-500">Control financiero</p>
+                <p className="text-xs uppercase tracking-[0.16em] text-slate-400">Control financiero</p>
               </div>
             </div>
 
@@ -105,7 +105,7 @@ export default function LoginPage() {
                 <div>
                   <label htmlFor="access-key" className="mb-2 block text-sm font-medium text-slate-200">Clave de acceso</label>
                   <div className="relative">
-                    <FiLock className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-500" size={16} aria-hidden="true" />
+                    <FiLock className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" size={16} aria-hidden="true" />
                     <input
                       id="access-key"
                       name="access-key"
@@ -120,20 +120,20 @@ export default function LoginPage() {
                       aria-describedby={error ? "login-error" : "login-help"}
                       placeholder="Escribe tu clave privada"
                       className={cn(
-                        "h-12 w-full rounded-xl border border-white/10 bg-slate-950/70 pl-10 pr-12 text-sm text-white outline-none transition-colors placeholder:text-slate-600 focus:border-emerald-300/60 focus:ring-3 focus:ring-emerald-300/10",
+                        "h-12 w-full rounded-xl border border-white/10 bg-slate-950/70 pl-10 pr-12 text-sm text-white outline-none transition-colors placeholder:text-slate-400 focus:border-emerald-300/60 focus:ring-3 focus:ring-emerald-300/10",
                         error && "border-rose-400/60 focus:border-rose-300/70 focus:ring-rose-300/10",
                       )}
                     />
                     <button
                       type="button"
                       onClick={() => setShowToken((visible) => !visible)}
-                      className="absolute right-2 top-1/2 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-lg text-slate-500 transition-colors hover:bg-white/10 hover:text-slate-200"
+                      className="absolute right-2 top-1/2 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-lg text-slate-400 transition-colors hover:bg-white/10 hover:text-slate-200"
                       aria-label={showToken ? "Ocultar clave" : "Mostrar clave"}
                     >
                       {showToken ? <FiEyeOff size={16} aria-hidden="true" /> : <FiEye size={16} aria-hidden="true" />}
                     </button>
                   </div>
-                  <p id="login-help" className="mt-2 text-xs leading-5 text-slate-500">La clave no se guarda en el navegador.</p>
+                  <p id="login-help" className="mt-2 text-xs leading-5 text-slate-400">La clave no se guarda en el navegador.</p>
                 </div>
 
                 {error && <p id="login-error" role="alert" className="rounded-xl border border-rose-300/20 bg-rose-300/10 px-3 py-2.5 text-sm leading-5 text-rose-200">{error}</p>}
@@ -148,7 +148,7 @@ export default function LoginPage() {
                 </button>
               </form>
 
-              <div className="mt-7 flex items-center justify-center gap-2 border-t border-white/10 pt-5 text-[0.68rem] text-slate-600">
+              <div className="mt-7 flex items-center justify-center gap-2 border-t border-white/10 pt-5 text-xs text-slate-400">
                 <FiShield size={12} aria-hidden="true" /> Sesión segura · acceso solo personal
               </div>
             </div>

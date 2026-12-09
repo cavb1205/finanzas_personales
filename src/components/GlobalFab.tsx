@@ -4,68 +4,88 @@ import { useState } from "react";
 import dynamic from "next/dynamic";
 import { usePathname, useRouter } from "next/navigation";
 import { FiPlus } from "react-icons/fi";
+import type { QuickAddModule } from "@/components/QuickAddDrawer";
 
-const QuickAddDrawer = dynamic(
-  () => import("@/components/QuickAddDrawer"),
-  { ssr: false }
-);
+// Cada formulario se descarga solo la primera vez que se abre.
+const QuickAddDrawer = dynamic(() => import("@/components/QuickAddDrawer"), { ssr: false });
+const CajaChileTransactionDrawer = dynamic(() => import("@/app/caja-chile/CajaChileTransactionDrawer"), { ssr: false });
+const CajaColombiaTransactionDrawer = dynamic(() => import("@/app/caja-colombia/CajaColombiaTransactionDrawer"), { ssr: false });
+const BusetaDrawer = dynamic(() => import("@/components/BusetaDrawer"), { ssr: false });
+const PrestamoDrawer = dynamic(() => import("@/components/PrestamoDrawer"), { ssr: false });
 
-const CajaChileTransactionDrawer = dynamic(
-  () => import("@/app/caja-chile/CajaChileTransactionDrawer"),
-  { ssr: false }
-);
+type FormModule = Exclude<QuickAddModule, "portafolio">;
 
-const BusetaDrawer = dynamic(
-  () => import("@/components/BusetaDrawer"),
-  { ssr: false }
-);
+/**
+ * Botón "+" único. En Inicio pregunta dónde registrar; dentro de un módulo abre
+ * directamente su formulario. Se oculta donde el registro tiene su propio flujo
+ * (Cuadre de Caja, Portafolio, Inmueble y pantallas de configuración).
+ */
+const ROUTE_MODULE: Record<string, FormModule | "chooser"> = {
+  "/": "chooser",
+  "/caja-chile": "caja-chile",
+  "/caja-colombia": "caja-colombia",
+  "/busetas": "busetas",
+  "/prestamos": "prestamos",
+};
+
+const LABELS: Record<FormModule | "chooser", string> = {
+  chooser: "Registrar un movimiento",
+  "caja-chile": "Registrar movimiento en Caja Chile",
+  "caja-colombia": "Registrar movimiento en Caja Colombia",
+  busetas: "Registrar viaje de buseta",
+  prestamos: "Registrar préstamo o abono",
+};
 
 export default function GlobalFab() {
-  const [quickAddOpen, setQuickAddOpen] = useState(false);
-  const [cajaChileOpen, setCajaChileOpen] = useState(false);
-  const [busetasOpen, setBusetasOpen] = useState(false);
   const pathname = usePathname();
   const router = useRouter();
-  const isDashboard = pathname === "/";
+  const [chooserOpen, setChooserOpen] = useState(false);
+  const [openModule, setOpenModule] = useState<FormModule | null>(null);
+  // Un formulario queda montado después de abrirse para conservar su animación de cierre.
+  const [mounted, setMounted] = useState<ReadonlySet<FormModule>>(new Set());
 
-  const isCajaChile = pathname === "/caja-chile";
+  const target = ROUTE_MODULE[pathname];
+  if (!target) return null;
 
-  // Every other module exposes its own contextual action (Nuevo viaje, Nueva
-  // operación, Registrar pago, etc.). Caja Chile keeps a direct shortcut here
-  // because its primary button lives inside the Transacciones tab.
-  if (!isDashboard && !isCajaChile) return null;
+  function openForm(module: FormModule) {
+    setMounted((current) => (current.has(module) ? current : new Set(current).add(module)));
+    setOpenModule(module);
+  }
+
+  function handleSelect(module: QuickAddModule) {
+    if (module === "portafolio") {
+      router.push("/portafolio");
+      return;
+    }
+    openForm(module);
+  }
+
+  const formProps = (module: FormModule) => ({
+    open: openModule === module,
+    onOpenChange: (open: boolean) => setOpenModule(open ? module : null),
+    onSuccess: () => router.refresh(),
+  });
 
   return (
     <>
       <button
-        onClick={() => (isCajaChile ? setCajaChileOpen(true) : setQuickAddOpen(true))}
-        aria-label={isCajaChile ? "Registrar movimiento en Caja Chile" : "Registrar un movimiento"}
-        title={isCajaChile ? "Registrar movimiento en Caja Chile" : "Registrar un movimiento"}
-        className="fixed bottom-20 right-4 z-40 flex h-12 items-center gap-2 rounded-2xl bg-primary px-4 text-primary-foreground shadow-xl shadow-primary/20 transition-all hover:-translate-y-0.5 hover:brightness-110 active:scale-95 md:bottom-8 md:right-8"
+        type="button"
+        onClick={() => (target === "chooser" ? setChooserOpen(true) : openForm(target))}
+        aria-label={LABELS[target]}
+        title={LABELS[target]}
+        className="fixed bottom-[calc(5rem+env(safe-area-inset-bottom))] right-4 z-40 flex h-12 items-center gap-2 rounded-2xl bg-primary px-4 text-primary-foreground shadow-xl shadow-primary/20 transition-all hover:-translate-y-0.5 hover:brightness-110 active:scale-95 md:bottom-8 md:right-8"
       >
         <FiPlus size={20} aria-hidden="true" />
         <span className="text-sm font-semibold">Agregar</span>
       </button>
-      {!isCajaChile && (
-        <QuickAddDrawer
-          open={quickAddOpen}
-          onOpenChange={setQuickAddOpen}
-          onSelectCajaChile={() => setCajaChileOpen(true)}
-          onSelectBusetas={() => setBusetasOpen(true)}
-        />
+
+      {target === "chooser" && (
+        <QuickAddDrawer open={chooserOpen} onOpenChange={setChooserOpen} onSelect={handleSelect} />
       )}
-      {!isCajaChile && (
-        <BusetaDrawer
-          open={busetasOpen}
-          onOpenChange={setBusetasOpen}
-          onSuccess={() => router.refresh()}
-        />
-      )}
-      <CajaChileTransactionDrawer
-        open={cajaChileOpen}
-        onOpenChange={setCajaChileOpen}
-        onSuccess={() => router.refresh()}
-      />
+      {mounted.has("caja-chile") && <CajaChileTransactionDrawer {...formProps("caja-chile")} />}
+      {mounted.has("caja-colombia") && <CajaColombiaTransactionDrawer {...formProps("caja-colombia")} />}
+      {mounted.has("busetas") && <BusetaDrawer {...formProps("busetas")} />}
+      {mounted.has("prestamos") && <PrestamoDrawer {...formProps("prestamos")} />}
     </>
   );
 }

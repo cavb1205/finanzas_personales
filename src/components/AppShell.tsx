@@ -22,8 +22,10 @@ export default function AppShell({ children }: { children: ReactNode }) {
         Saltar al contenido
       </a>
       <Sidebar />
-      <main id="main-content" className="min-h-screen pb-20 md:ml-72 md:pb-0">
-        <div className="mx-auto w-full max-w-[1600px] p-4 pt-[4.5rem] md:p-8 md:pt-8">{children}</div>
+      {/* En móvil se reserva espacio para la cabecera, la barra inferior, el botón "+"
+          y las zonas seguras del iPhone (notch y barra de inicio). */}
+      <main id="main-content" className="min-h-screen pb-[calc(9rem+env(safe-area-inset-bottom))] md:ml-72 md:pb-0">
+        <div className="mx-auto w-full max-w-[1600px] p-4 pt-[calc(4.5rem+env(safe-area-inset-top))] md:p-8 md:pt-8">{children}</div>
       </main>
       <BottomNav />
       <GlobalFab />

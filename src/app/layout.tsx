@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import AppShell from "@/components/AppShell";
 import { ThemeProvider } from "@/components/ThemeProvider";
 import "./globals.css";
@@ -12,11 +12,25 @@ export const metadata: Metadata = {
   title: "MiCaja - Finanzas Personales",
   description: "Control financiero personal multi-país",
   icons: {
-    icon: "/icon.svg",
+    icon: [{ url: "/icon.svg", type: "image/svg+xml" }, { url: "/icon-192.png", sizes: "192x192", type: "image/png" }],
     shortcut: "/icon.svg",
-    apple: "/icon.svg",
+    apple: [{ url: "/apple-touch-icon.png", sizes: "180x180" }],
   },
   manifest: "/manifest.json",
+  appleWebApp: {
+    capable: true,
+    title: "MiCaja",
+    statusBarStyle: "black-translucent",
+  },
+  formatDetection: { telephone: false },
+};
+
+export const viewport: Viewport = {
+  width: "device-width",
+  initialScale: 1,
+  // Ocupa toda la pantalla del iPhone; la cabecera y la barra inferior respetan las zonas seguras.
+  viewportFit: "cover",
+  themeColor: "#0a0a0a",
 };
 
 export default function RootLayout({
@@ -29,7 +43,7 @@ export default function RootLayout({
       <body className="min-h-full">
         <ThemeProvider attribute="class" defaultTheme="dark" enableSystem={false}>
           <AppShell>{children}</AppShell>
-          <Toaster position="bottom-center" richColors />
+          <Toaster position="bottom-center" richColors mobileOffset={{ bottom: "calc(5.5rem + env(safe-area-inset-bottom))" }} />
         </ThemeProvider>
       </body>
     </html>

@@ -96,12 +96,12 @@ export default function BusetasCrud({ entries, showNew = true }: Props) {
           <div key={entry.id} className="rounded-xl border border-border bg-card p-4 shadow-sm">
             <div className="flex items-start justify-between gap-3">
               <div><p className="font-mono text-xs text-muted-foreground">{entry.fecha}</p><p className="mt-1 text-sm font-semibold">Buseta {entry.buseta || "—"} <span className="font-normal text-muted-foreground">· Ruta {entry.ruta || "—"}</span></p></div>
-              <div className="flex items-center gap-1"><span className={cn("rounded-full px-2 py-1 text-[11px] font-medium", entry.status === "confirmed" ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400" : entry.status === "pending_review" ? "bg-amber-500/10 text-amber-700 dark:text-amber-300" : "bg-rose-500/10 text-rose-600 dark:text-rose-400")}>{statusLabel(entry.status)}</span><EntryActions entry={entry} onEdit={() => handleEdit(entry)} onDelete={() => setDeleteRow(entry)} /></div>
+              <div className="flex items-center gap-1"><span className={cn("rounded-full px-2 py-1 text-xs font-medium", entry.status === "confirmed" ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400" : entry.status === "pending_review" ? "bg-amber-500/10 text-amber-700 dark:text-amber-300" : "bg-rose-500/10 text-rose-600 dark:text-rose-400")}>{statusLabel(entry.status)}</span><EntryActions entry={entry} onEdit={() => handleEdit(entry)} onDelete={() => setDeleteRow(entry)} /></div>
             </div>
             <div className="mt-4 grid grid-cols-3 gap-3 border-t border-border/70 pt-3">
-              <div><p className="text-[11px] text-muted-foreground">Pasajeros</p><p className="mt-1 font-mono text-sm">{entry.pasajeros || "—"}</p></div>
-              <div><p className="text-[11px] text-muted-foreground">Bruto</p><p className="mt-1 font-mono text-sm">{entry.brutoTotal > 0 ? formatCOP(entry.brutoTotal) : "—"}</p></div>
-              <div><p className="text-[11px] text-muted-foreground">Gastos</p><p className="mt-1 font-mono text-sm text-rose-400">{formatCOP(entry.totalGastos)}</p></div>
+              <div><p className="text-xs text-muted-foreground">Pasajeros</p><p className="mt-1 font-mono text-sm">{entry.pasajeros || "—"}</p></div>
+              <div><p className="text-xs text-muted-foreground">Bruto</p><p className="mt-1 font-mono text-sm">{entry.brutoTotal > 0 ? formatCOP(entry.brutoTotal) : "—"}</p></div>
+              <div><p className="text-xs text-muted-foreground">Gastos</p><p className="mt-1 font-mono text-sm text-rose-400">{formatCOP(entry.totalGastos)}</p></div>
             </div>
             <div className="mt-3 flex items-center justify-between rounded-lg bg-muted/45 px-3 py-2"><span className="text-xs text-muted-foreground">Resultado neto</span><span className={cn("font-mono text-sm font-semibold", entry.netoTotal >= 0 ? "text-emerald-500" : "text-rose-500")}>{formatCOP(entry.netoTotal)}</span></div>
           </div>
@@ -119,7 +119,7 @@ export default function BusetasCrud({ entries, showNew = true }: Props) {
             <TableCell className="hidden text-right font-mono text-xs text-rose-400 md:table-cell">{entry.acpm > 0 ? formatCOP(entry.acpm) : "—"}</TableCell>
             <TableCell className="text-right font-mono text-xs text-rose-400">{formatCOP(entry.totalGastos)}</TableCell>
             <TableCell className={cn("text-right font-mono text-xs font-medium", entry.netoTotal >= 0 ? "text-emerald-400" : "text-rose-400")}>{formatCOP(entry.netoTotal)}</TableCell>
-            <TableCell><span className={cn("whitespace-nowrap rounded-full px-2 py-1 text-[11px] font-medium", entry.status === "confirmed" ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400" : entry.status === "pending_review" ? "bg-amber-500/10 text-amber-700 dark:text-amber-300" : "bg-rose-500/10 text-rose-600 dark:text-rose-400")}>{statusLabel(entry.status)}</span></TableCell>
+            <TableCell><span className={cn("whitespace-nowrap rounded-full px-2 py-1 text-xs font-medium", entry.status === "confirmed" ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400" : entry.status === "pending_review" ? "bg-amber-500/10 text-amber-700 dark:text-amber-300" : "bg-rose-500/10 text-rose-600 dark:text-rose-400")}>{statusLabel(entry.status)}</span></TableCell>
             <TableCell className="p-1"><EntryActions entry={entry} onEdit={() => handleEdit(entry)} onDelete={() => setDeleteRow(entry)} /></TableCell>
           </TableRow>)}</TableBody>
         </Table>

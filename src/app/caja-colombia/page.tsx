@@ -165,8 +165,8 @@ export default async function CajaColombiaPage() {
               <p className="mt-3 font-mono text-3xl font-semibold tracking-tight text-white sm:text-4xl">{colombia.availableBalance === null ? "Configura PostgreSQL" : formatCOP(colombia.availableBalance)}</p>
               <p className="mt-2 text-sm text-slate-400">Banco + efectivo · corte {colombia.balanceAsOf ?? "pendiente"}</p>
               <div className="mt-5 grid grid-cols-2 gap-3 border-t border-white/10 pt-4">
-                <div><p className="text-xs text-slate-500">Flujo neto del mes</p><p className={cn("mt-1 font-mono text-sm", monthNet >= 0 ? "text-emerald-200" : "text-rose-200")}>{formatCOP(monthNet)}</p></div>
-                <div><p className="text-xs text-slate-500">Movimientos registrados</p><p className="mt-1 font-mono text-sm text-white">{transactions.length}</p></div>
+                <div><p className="text-xs text-slate-400">Flujo neto del mes</p><p className={cn("mt-1 font-mono text-sm", monthNet >= 0 ? "text-emerald-200" : "text-rose-200")}>{formatCOP(monthNet)}</p></div>
+                <div><p className="text-xs text-slate-400">Movimientos registrados</p><p className="mt-1 font-mono text-sm text-white">{transactions.length}</p></div>
               </div>
             </div>
             <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-1">

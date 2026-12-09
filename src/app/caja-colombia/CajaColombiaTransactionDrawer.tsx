@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { useForm, useWatch, type Resolver } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { toast } from "sonner";
@@ -78,8 +78,30 @@ function originalFingerprint(transaction: Transaction): string {
   ]);
 }
 
-export default function CajaColombiaTransactionDrawer({ open, onOpenChange, editRow, onSuccess, categories = DEFAULT_CATEGORIES }: Props) {
+type CategoryOption = { slug: string; name: string; kind: "income" | "expense" };
+
+export default function CajaColombiaTransactionDrawer({ open, onOpenChange, editRow, onSuccess, categories: categoriesProp }: Props) {
   const isEdit = Boolean(editRow);
+  // Abierto desde el botón "+" global no recibe categorías: las pide a la base
+  // para mostrar las mismas activas que el módulo (la lista fija es solo respaldo).
+  const [loadedCategories, setLoadedCategories] = useState<CategoryOption[] | null>(null);
+  const categories = categoriesProp ?? loadedCategories ?? DEFAULT_CATEGORIES;
+  const resetCategories = categoriesProp ?? DEFAULT_CATEGORIES;
+
+  useEffect(() => {
+    if (!open || categoriesProp || loadedCategories) return;
+    let active = true;
+    fetch("/api/transactions/caja-colombia/categories", { credentials: "same-origin" })
+      .then((response) => (response.ok ? response.json() : null))
+      .then((body: { categories?: Array<{ slug: string; name: string; entryKind: "income" | "expense"; isActive: boolean }> } | null) => {
+        const options = (body?.categories ?? [])
+          .filter((category) => category.isActive)
+          .map((category) => ({ slug: category.slug, name: category.name, kind: category.entryKind }));
+        if (active && options.length > 0) setLoadedCategories(options);
+      })
+      .catch(() => undefined);
+    return () => { active = false; };
+  }, [open, categoriesProp, loadedCategories]);
   const { register, handleSubmit, setValue, reset, control, formState: { errors, isSubmitting } } = useForm<FormValues>({
     resolver: zodResolver(cajaColombiaCategorizedTransactionSchema) as Resolver<FormValues>,
     defaultValues: {
@@ -99,9 +121,9 @@ export default function CajaColombiaTransactionDrawer({ open, onOpenChange, edit
   const availableCategories = categories.filter((category) => category.kind === movementKind);
 
   useEffect(() => {
-    if (open && editRow) reset(txToForm(editRow, categories));
+    if (open && editRow) reset(txToForm(editRow, resetCategories));
     if (open && !editRow) reset({ fecha: todayDDMMYYYY(), movementKind: "expense", categorySlug: "other-expense", walletSlug: "bank", descripcion: "", monto: undefined });
-  }, [open, editRow, reset, categories]);
+  }, [open, editRow, reset, resetCategories]);
 
   async function onSubmit(data: FormValues) {
     try {

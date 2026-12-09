@@ -4,7 +4,6 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import { cn } from "@/lib/utils";
-import SyncIndicator from "@/components/SyncIndicator";
 import ThemeToggle from "@/components/ThemeToggle";
 import {
   FiActivity,
@@ -14,7 +13,6 @@ import {
   FiGlobe,
   FiHome,
   FiLogOut,
-  FiShield,
   FiTrendingUp,
   FiTruck,
   FiUsers,
@@ -95,9 +93,12 @@ export default function Sidebar() {
     };
   }, [open]);
 
-  useEffect(() => {
+  // Cierra el menú al cambiar de página (también con el botón atrás).
+  const [lastPathname, setLastPathname] = useState(pathname);
+  if (pathname !== lastPathname) {
+    setLastPathname(pathname);
     setOpen(false);
-  }, [pathname]);
+  }
 
   async function handleLogout() {
     setLoggingOut(true);
@@ -129,42 +130,30 @@ export default function Sidebar() {
           open ? "translate-x-0" : "-translate-x-full md:translate-x-0",
         )}
       >
-        <div className="flex h-[4.5rem] items-center justify-between border-b border-sidebar-border/80 px-5">
+        <div className="flex min-h-[4.5rem] items-center justify-between border-b border-sidebar-border/80 px-5 pt-safe md:pt-0">
           <Link href="/" className="flex items-center gap-3 rounded-xl outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring">
             <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-emerald-400 text-slate-950 shadow-lg shadow-emerald-950/20">
               <FiActivity size={18} strokeWidth={2.5} aria-hidden="true" />
             </span>
             <span className="min-w-0">
               <span className="block text-[1.1rem] font-bold tracking-tight">MiCaja</span>
-              <span className="block text-[0.65rem] font-medium uppercase tracking-[0.16em] text-sidebar-foreground/45">Control financiero</span>
+              <span className="block text-xs font-medium text-sidebar-foreground/60">Control financiero</span>
             </span>
           </Link>
           <button
             type="button"
             onClick={() => setOpen(false)}
-            className="flex h-9 w-9 items-center justify-center rounded-xl text-sidebar-foreground/60 transition-colors hover:bg-sidebar-accent hover:text-sidebar-foreground md:hidden"
+            className="flex h-11 w-11 items-center justify-center rounded-xl text-sidebar-foreground/70 transition-colors hover:bg-sidebar-accent hover:text-sidebar-foreground md:hidden"
             aria-label="Cerrar menú"
           >
             <FiX size={18} aria-hidden="true" />
           </button>
         </div>
 
-        <div className="mx-4 mt-4 rounded-2xl border border-sidebar-border/80 bg-sidebar-accent/45 p-3.5">
-          <div className="flex items-start gap-3">
-            <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-emerald-400/12 text-emerald-300">
-              <FiShield size={15} aria-hidden="true" />
-            </span>
-            <div className="min-w-0">
-              <p className="text-xs font-semibold text-sidebar-foreground">Sesión protegida</p>
-              <p className="mt-0.5 text-[0.68rem] leading-4 text-sidebar-foreground/50">Tus datos financieros son privados.</p>
-            </div>
-          </div>
-        </div>
-
-        <nav className="mt-5 flex-1 space-y-5 overflow-y-auto px-3 pb-4" aria-label="Secciones de MiCaja">
+        <nav className="mt-4 flex-1 space-y-5 overflow-y-auto px-3 pb-4" aria-label="Secciones de MiCaja">
           {navSections.map((section) => (
             <div key={section.label}>
-              <p className="mb-2 px-3 text-[0.63rem] font-bold uppercase tracking-[0.16em] text-sidebar-foreground/35">{section.label}</p>
+              <p className="mb-2 px-3 text-xs font-semibold uppercase tracking-[0.12em] text-sidebar-foreground/55">{section.label}</p>
               <div className="space-y-1">
                 {section.items.map((item) => {
                   const active = isActivePath(pathname, item.href);
@@ -179,7 +168,7 @@ export default function Sidebar() {
                         "group flex min-h-12 items-center gap-3 rounded-xl px-3 py-2.5 outline-none transition-all focus-visible:ring-2 focus-visible:ring-sidebar-ring",
                         active
                           ? "bg-sidebar-primary text-sidebar-primary-foreground shadow-md shadow-sidebar-primary/15"
-                          : "text-sidebar-foreground/68 hover:bg-sidebar-accent hover:text-sidebar-foreground",
+                          : "text-sidebar-foreground/80 hover:bg-sidebar-accent hover:text-sidebar-foreground",
                       )}
                     >
                       <span className={cn("flex h-8 w-8 shrink-0 items-center justify-center rounded-lg transition-colors", active ? "bg-black/10" : "bg-sidebar-accent/60 group-hover:bg-sidebar-accent")}>
@@ -187,7 +176,7 @@ export default function Sidebar() {
                       </span>
                       <span className="min-w-0">
                         <span className="block truncate text-sm font-semibold">{item.label}</span>
-                        <span className={cn("block truncate text-[0.68rem]", active ? "opacity-70" : "text-sidebar-foreground/38")}>{item.description}</span>
+                        <span className={cn("block truncate text-xs", active ? "opacity-80" : "text-sidebar-foreground/60")}>{item.description}</span>
                       </span>
                     </Link>
                   );
@@ -197,24 +186,20 @@ export default function Sidebar() {
           ))}
         </nav>
 
-        <div className="border-t border-sidebar-border/80 px-4 py-4">
-          <div className="mb-3 flex items-center justify-between gap-3">
-            <div className="min-w-0">
-              <p className="text-[0.68rem] font-semibold text-sidebar-foreground/65">Estado de datos</p>
-              <SyncIndicator />
-            </div>
-            <ThemeToggle />
+        <div className="border-t border-sidebar-border/80 px-4 py-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
+          <div className="mb-2 flex items-center justify-between gap-3 px-3">
+            <p className="text-sm text-sidebar-foreground/70">Tema claro / oscuro</p>
+            <ThemeToggle className="h-11 w-11" />
           </div>
           <button
             type="button"
             onClick={handleLogout}
             disabled={loggingOut}
-            className="flex min-h-10 w-full items-center gap-2 rounded-xl px-3 text-sm font-medium text-sidebar-foreground/55 transition-colors hover:bg-rose-400/10 hover:text-rose-300 disabled:cursor-wait disabled:opacity-60"
+            className="flex min-h-11 w-full items-center gap-2 rounded-xl px-3 text-sm font-medium text-sidebar-foreground/70 transition-colors hover:bg-rose-400/10 hover:text-rose-300 disabled:cursor-wait disabled:opacity-60"
           >
             <FiLogOut size={16} aria-hidden="true" />
             {loggingOut ? "Cerrando sesión…" : "Cerrar sesión"}
           </button>
-          <p className="mt-3 px-3 text-[0.62rem] text-sidebar-foreground/25">MiCaja · sesión privada</p>
         </div>
       </aside>
     </>

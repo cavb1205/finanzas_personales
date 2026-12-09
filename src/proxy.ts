@@ -42,6 +42,7 @@ export function proxy(request: NextRequest) {
 
 export const config = {
   matcher: [
-    "/((?!_next/static|_next/image|favicon.ico|icon.svg|manifest.json).*)",
+    // Archivos públicos de la app instalable: iOS los pide sin cookie de sesión.
+    "/((?!_next/static|_next/image|favicon.ico|icon.svg|icon-192.png|icon-512.png|icon-maskable-512.png|apple-touch-icon.png|manifest.json).*)",
   ],
 };
