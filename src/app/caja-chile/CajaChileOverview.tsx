@@ -9,18 +9,8 @@ import { formatCLP } from "@/lib/format";
 import type { CashTransaction } from "@/lib/finance/types";
 import { cn } from "@/lib/utils";
 import { buildCajaChileMonthlySnapshot, type MoneyScope } from "./caja-chile-metrics";
+import { scopeColors, scopeLabels } from "./scope-style";
 
-const scopeLabels: Record<MoneyScope, string> = {
-  personal: "Personal",
-  work: "Trabajo",
-  shared: "Compartido",
-};
-
-const scopeColors: Record<MoneyScope, string> = {
-  personal: "bg-sky-500",
-  work: "bg-violet-500",
-  shared: "bg-amber-500",
-};
 
 const categoryColors = ["bg-rose-500", "bg-orange-500", "bg-amber-500", "bg-sky-500", "bg-violet-500"];
 

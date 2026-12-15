@@ -39,6 +39,13 @@ Ronda de mejoras del 9 de diciembre (analizar → mejorar por fases), ya en prod
   cubren fechas recurrentes, bloqueo de duplicados, reversión de transacciones, alertas al 80 %
   y mes de Chile (63 pruebas en total). Usan un `getDatabasePool` simulado; `vitest.config.ts`
   define el alias `@/`. Siguen sin pruebas los formularios y las rutas API.
+- **Presupuestos por ámbito (15 de diciembre):** `/caja-chile/presupuestos` muestra el gasto del mes
+  repartido en personal / trabajo / compartido (total y por categoría) y, como referencia, el mes
+  cerrado anterior y el promedio de hasta 3 meses cerrados. Sigue habiendo un solo límite por
+  categoría; no hay migración. El promedio cuenta como cero los meses sin gasto y no incluye
+  meses anteriores al primer movimiento de la cuenta. Los datos salen de
+  `getCajaChileBudgetHistory()`, que solo llama esa página. Límites distintos por ámbito
+  requerirían una migración y no están hechos.
 - **Pendiente menor:** `Sidebar.tsx` usa `window.location.assign()` hacia una ruta interna
   (aviso de `@next/next/no-location-assign-relative-destination`).
 

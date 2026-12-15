@@ -1,4 +1,5 @@
 import { getDatabasePool } from "@/lib/db";
+import type { MoneyScope } from "@/app/caja-chile/caja-chile-metrics";
 
 const CHILE_ACCOUNT_SLUG = "caja-chile";
 
@@ -171,4 +172,138 @@ export async function saveCajaChileBudgets(
   } finally {
     client.release();
   }
+}
+
+// ---------------------------------------------------------------------------
+// Vista por ámbito y comparación con meses cerrados.
+// Los límites siguen siendo uno por categoría; aquí solo se reparte el gasto
+// real entre personal / trabajo / compartido y se compara con meses anteriores.
+// ---------------------------------------------------------------------------
+
+const MONEY_SCOPES: MoneyScope[] = ["personal", "work", "shared"];
+const CLOSED_MONTHS_COMPARED = 3;
+
+export type BudgetScopeSpend = Record<MoneyScope, number>;
+
+export type CajaChileBudgetHistoryCategory = {
+  categoryId: number;
+  spent: number;
+  byScope: BudgetScopeSpend;
+  /** Gasto del mes cerrado anterior; null si la cuenta aún no tenía movimientos. */
+  previousMonth: number | null;
+  /** Promedio de los últimos meses cerrados con historial; null si no hay ninguno. */
+  average: number | null;
+  /** Cantidad de meses cerrados usados para el promedio (0 a 3). */
+  averageMonths: number;
+};
+
+export type CajaChileBudgetHistory = {
+  previousMonthLabel: string;
+  scopeTotals: BudgetScopeSpend;
+  categories: CajaChileBudgetHistoryCategory[];
+};
+
+export type BudgetSpendRow = { month: string; money_scope: MoneyScope; category_id: string; spent: string };
+
+function emptyScopes(): BudgetScopeSpend {
+  return { personal: 0, work: 0, shared: 0 };
+}
+
+/** Desplaza un mes "YYYY-MM-01" y devuelve "YYYY-MM". */
+export function shiftMonth(monthStart: string, delta: number): string {
+  const [year, month] = monthStart.split("-").map(Number);
+  return new Date(Date.UTC(year, month - 1 + delta, 1)).toISOString().slice(0, 7);
+}
+
+export function buildBudgetHistory(input: {
+  currentMonthStart: string;
+  firstMonth: string | null;
+  limits: Map<number, number>;
+  rows: BudgetSpendRow[];
+}): CajaChileBudgetHistory {
+  const { currentMonthStart, firstMonth, limits, rows } = input;
+  const currentMonth = currentMonthStart.slice(0, 7);
+  const closedMonths = Array.from({ length: CLOSED_MONTHS_COMPARED }, (_, index) => shiftMonth(currentMonthStart, -(index + 1)));
+  // Solo cuentan los meses desde el primer movimiento: un mes sin historial no es un mes sin gasto.
+  const eligibleMonths = firstMonth === null ? [] : closedMonths.filter((month) => month >= firstMonth);
+  const previousMonth = closedMonths[0];
+
+  const spendByCategoryMonth = new Map<string, number>();
+  const currentByScope = new Map<number, BudgetScopeSpend>();
+  for (const row of rows) {
+    const categoryId = Number(row.category_id);
+    if (!limits.has(categoryId)) continue;
+    const amount = Number(row.spent);
+    const key = `${categoryId}:${row.month}`;
+    spendByCategoryMonth.set(key, (spendByCategoryMonth.get(key) ?? 0) + amount);
+    if (row.month === currentMonth) {
+      const scopes = currentByScope.get(categoryId) ?? emptyScopes();
+      scopes[row.money_scope] += amount;
+      currentByScope.set(categoryId, scopes);
+    }
+  }
+
+  const scopeTotals = emptyScopes();
+  const categories = Array.from(limits.keys()).map((categoryId) => {
+    const byScope = currentByScope.get(categoryId) ?? emptyScopes();
+    for (const scope of MONEY_SCOPES) scopeTotals[scope] += byScope[scope];
+    const monthSpend = (month: string) => spendByCategoryMonth.get(`${categoryId}:${month}`) ?? 0;
+    const averageTotal = eligibleMonths.reduce((total, month) => total + monthSpend(month), 0);
+    return {
+      categoryId,
+      spent: MONEY_SCOPES.reduce((total, scope) => total + byScope[scope], 0),
+      byScope,
+      previousMonth: eligibleMonths.includes(previousMonth) ? monthSpend(previousMonth) : null,
+      average: eligibleMonths.length > 0 ? averageTotal / eligibleMonths.length : null,
+      averageMonths: eligibleMonths.length,
+    };
+  });
+
+  return { previousMonthLabel: monthLabel(`${previousMonth}-01`), scopeTotals, categories };
+}
+
+export async function getCajaChileBudgetHistory(): Promise<CajaChileBudgetHistory | null> {
+  if (!isCajaChilePostgresEnabled()) return null;
+  const currentMonthStart = chileMonthStart();
+  const fromMonthStart = `${shiftMonth(currentMonthStart, -CLOSED_MONTHS_COMPARED)}-01`;
+  const database = getDatabasePool();
+
+  const [spend, budgets, first] = await Promise.all([
+    database.query<BudgetSpendRow>(
+      `SELECT to_char(transaction.occurred_on, 'YYYY-MM') AS month,
+              transaction.money_scope,
+              transaction.category_id::text AS category_id,
+              SUM(transaction.amount)::text AS spent
+       FROM cash_transactions AS transaction
+       INNER JOIN accounts AS account ON account.id = transaction.account_id
+       WHERE account.slug = $1
+         AND transaction.flow_type = 'expense'
+         AND transaction.category_id IS NOT NULL
+         AND transaction.occurred_on >= $2::date
+         AND transaction.occurred_on < ($3::date + INTERVAL '1 month')::date
+       GROUP BY 1, 2, 3`,
+      [CHILE_ACCOUNT_SLUG, fromMonthStart, currentMonthStart]
+    ),
+    database.query<{ category_id: string; monthly_limit: string }>(
+      `SELECT budget.category_id::text AS category_id, budget.monthly_limit::text AS monthly_limit
+       FROM cash_category_budgets AS budget
+       INNER JOIN accounts AS account ON account.id = budget.account_id
+       WHERE account.slug = $1`,
+      [CHILE_ACCOUNT_SLUG]
+    ),
+    database.query<{ first_month: string | null }>(
+      `SELECT to_char(MIN(transaction.occurred_on), 'YYYY-MM') AS first_month
+       FROM cash_transactions AS transaction
+       INNER JOIN accounts AS account ON account.id = transaction.account_id
+       WHERE account.slug = $1`,
+      [CHILE_ACCOUNT_SLUG]
+    ),
+  ]);
+
+  return buildBudgetHistory({
+    currentMonthStart,
+    firstMonth: first.rows[0]?.first_month ?? null,
+    limits: new Map(budgets.rows.map((row) => [Number(row.category_id), Number(row.monthly_limit)])),
+    rows: spend.rows,
+  });
 }

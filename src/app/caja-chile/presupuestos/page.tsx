@@ -1,14 +1,14 @@
 import Link from "next/link";
 import { FiArrowLeft } from "react-icons/fi";
-import { getCajaChileBudgetOverview } from "@/lib/finance/caja-chile-budgets";
+import { getCajaChileBudgetHistory, getCajaChileBudgetOverview } from "@/lib/finance/caja-chile-budgets";
 import BudgetManager from "./BudgetManager";
 
 export const dynamic = "force-dynamic";
 
 export default async function CajaChileBudgetsPage() {
-  const overview = await getCajaChileBudgetOverview();
+  const [overview, history] = await Promise.all([getCajaChileBudgetOverview(), getCajaChileBudgetHistory()]);
 
-  if (!overview) {
+  if (!overview || !history) {
     return (
       <div className="mx-auto max-w-3xl rounded-3xl border bg-card p-8 text-center">
         <h1 className="text-xl font-bold">Presupuestos no disponibles</h1>
@@ -27,7 +27,7 @@ export default async function CajaChileBudgetsPage() {
         <h1 className="mt-3 text-3xl font-bold tracking-tight">Presupuestos mensuales</h1>
         <p className="mt-2 max-w-2xl text-sm leading-6 text-muted-foreground">Configura límites que se repiten cada mes. Caja Chile compara el gasto real y te alerta al acercarte al máximo.</p>
       </div>
-      <BudgetManager overview={overview} />
+      <BudgetManager overview={overview} history={history} />
     </div>
   );
 }

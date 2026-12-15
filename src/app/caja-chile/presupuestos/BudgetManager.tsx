@@ -8,16 +8,19 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { formatCLP } from "@/lib/format";
 import { cn } from "@/lib/utils";
-import type { CajaChileBudgetOverview } from "@/lib/finance/caja-chile-budgets";
+import type { CajaChileBudgetHistory, CajaChileBudgetOverview } from "@/lib/finance/caja-chile-budgets";
+import { scopeColors, scopeLabels, scopeOrder } from "../scope-style";
 
 function initialDrafts(categories: CajaChileBudgetOverview["categories"]): Record<number, string> {
   return Object.fromEntries(categories.map((category) => [category.categoryId, category.monthlyLimit?.toString() ?? ""]));
 }
 
-export default function BudgetManager({ overview }: { overview: CajaChileBudgetOverview }) {
+export default function BudgetManager({ overview, history }: { overview: CajaChileBudgetOverview; history: CajaChileBudgetHistory }) {
   const router = useRouter();
   const [drafts, setDrafts] = useState(() => initialDrafts(overview.categories));
   const [isSaving, setIsSaving] = useState(false);
+  const historyByCategory = useMemo(() => new Map(history.categories.map((item) => [item.categoryId, item])), [history.categories]);
+  const scopeSpentTotal = scopeOrder.reduce((total, scope) => total + history.scopeTotals[scope], 0);
   const groups = useMemo(() => {
     const grouped = new Map<string, CajaChileBudgetOverview["categories"]>();
     for (const category of overview.categories) {
@@ -76,6 +79,31 @@ export default function BudgetManager({ overview }: { overview: CajaChileBudgetO
             {isSaving ? "Guardando…" : "Guardar límites"}
           </Button>
         </div>
+      </section>
+
+      <section aria-labelledby="budget-scopes" className="rounded-3xl border bg-card p-5 shadow-sm sm:p-6">
+        <h2 id="budget-scopes" className="text-base font-bold">Gasto por ámbito en {overview.monthLabel}</h2>
+        <p className="mt-1 text-xs leading-5 text-muted-foreground">Solo categorías con límite. El límite es uno por categoría; aquí ves quién genera el gasto.</p>
+        {scopeSpentTotal > 0 ? (
+          <>
+            <div className="mt-4 flex h-2 overflow-hidden rounded-full bg-muted" role="img" aria-label={scopeOrder.map((scope) => `${scopeLabels[scope]} ${formatCLP(history.scopeTotals[scope])}`).join(", ")}>
+              {scopeOrder.map((scope) => <div key={scope} className={scopeColors[scope]} style={{ width: `${(history.scopeTotals[scope] / scopeSpentTotal) * 100}%` }} />)}
+            </div>
+            <dl className="mt-4 grid gap-3 sm:grid-cols-3">
+              {scopeOrder.map((scope) => (
+                <div key={scope} className="flex items-center gap-2.5">
+                  <span aria-hidden="true" className={cn("size-2.5 shrink-0 rounded-full", scopeColors[scope])} />
+                  <div>
+                    <dt className="text-xs text-muted-foreground">{scopeLabels[scope]}</dt>
+                    <dd className="font-mono text-sm font-semibold">{formatCLP(history.scopeTotals[scope])}</dd>
+                  </div>
+                </div>
+              ))}
+            </dl>
+          </>
+        ) : (
+          <p className="mt-3 text-sm text-muted-foreground">Aún no hay gasto este mes en categorías con límite.</p>
+        )}
       </section>
 
       {overview.alerts.length > 0 && (
@@ -138,6 +166,37 @@ export default function BudgetManager({ overview }: { overview: CajaChileBudgetO
                         </p>
                       </>
                     )}
+                    {category.monthlyLimit !== null && (() => {
+                      const detail = historyByCategory.get(category.categoryId);
+                      if (!detail) return null;
+                      return (
+                        <div className="mt-3 space-y-2 border-t pt-3">
+                          {detail.spent > 0 && (
+                            <>
+                              <div className="flex h-1.5 overflow-hidden rounded-full bg-muted" aria-hidden="true">
+                                {scopeOrder.map((scope) => <div key={scope} className={scopeColors[scope]} style={{ width: `${(detail.byScope[scope] / detail.spent) * 100}%` }} />)}
+                              </div>
+                              <p className="flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted-foreground">
+                                {scopeOrder.filter((scope) => detail.byScope[scope] > 0).map((scope) => (
+                                  <span key={scope} className="inline-flex items-center gap-1.5">
+                                    <span aria-hidden="true" className={cn("size-2 rounded-full", scopeColors[scope])} />
+                                    {scopeLabels[scope]} {formatCLP(detail.byScope[scope])}
+                                  </span>
+                                ))}
+                              </p>
+                            </>
+                          )}
+                          <p className="text-xs text-muted-foreground">
+                            {detail.previousMonth === null && detail.average === null
+                              ? "Sin meses cerrados para comparar."
+                              : <>
+                                  Referencia, no es un límite · {history.previousMonthLabel}: <span className="font-mono font-semibold text-foreground">{detail.previousMonth === null ? "sin datos" : formatCLP(detail.previousMonth)}</span>
+                                  {detail.average !== null && <> · Promedio {detail.averageMonths} {detail.averageMonths === 1 ? "mes" : "meses"}: <span className="font-mono font-semibold text-foreground">{formatCLP(detail.average)}</span></>}
+                                </>}
+                          </p>
+                        </div>
+                      );
+                    })()}
                   </div>
                 );
               })}
