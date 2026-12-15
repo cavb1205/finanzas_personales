@@ -28,8 +28,11 @@ Ronda de mejoras del 9 de diciembre (analizar → mejorar por fases), ya en prod
 - **Accesibilidad ya resuelta** (la Fase 2 histórica de abajo las lista como faltantes):
   enlace “Saltar al contenido”, `prefers-reduced-motion` en `globals.css` y `useTransition`
   en los filtros de `TransactionTable`.
-- **Accesibilidad aún sin verificar:** estilos `focus-visible` propios, objetivos táctiles de
-  44 px y auditoría de contraste.
+- **Foco visible:** los componentes de `ui/` ya traen anillo de foco; el 15 de diciembre se
+  oscureció `--ring` en modo claro (de `oklch(0.708)` a `oklch(0.55)`) para superar 3:1.
+- **Accesibilidad aún pendiente:** objetivos táctiles de 44 px (el botón por defecto mide 32 px
+  y las variantes `xs`/`icon-xs` 24 px; subirlos cambia el diseño de tablas y paneles) y una
+  auditoría completa de contraste de texto secundario sobre fondos `muted`.
 - **Pendiente menor:** `Sidebar.tsx` usa `window.location.assign()` hacia una ruta interna
   (aviso de `@next/next/no-location-assign-relative-destination`).
 
