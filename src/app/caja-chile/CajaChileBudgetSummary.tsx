@@ -64,7 +64,7 @@ export default function CajaChileBudgetSummary({ overview }: { overview: CajaChi
           </div>
           <div className="mt-2 h-2 overflow-hidden rounded-full bg-muted">
             <div
-              className={cn("h-full rounded-full", isOverBudget ? "bg-rose-500" : usage >= 0.8 ? "bg-amber-500" : "bg-emerald-500")}
+              className={cn("h-full rounded-full", isOverBudget ? "bg-rose-500" : overview.alertsEnabled && usage >= overview.alertThreshold ? "bg-amber-500" : "bg-emerald-500")}
               style={{ width: `${Math.min(usage * 100, 100)}%` }}
             />
           </div>

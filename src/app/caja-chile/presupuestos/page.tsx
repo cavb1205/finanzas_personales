@@ -1,12 +1,17 @@
 import Link from "next/link";
 import { FiArrowLeft } from "react-icons/fi";
+import { getCajaChileAlertSettings } from "@/lib/finance/caja-chile-alert-settings";
 import { getCajaChileBudgetHistory, getCajaChileBudgetOverview } from "@/lib/finance/caja-chile-budgets";
 import BudgetManager from "./BudgetManager";
 
 export const dynamic = "force-dynamic";
 
 export default async function CajaChileBudgetsPage() {
-  const [overview, history] = await Promise.all([getCajaChileBudgetOverview(), getCajaChileBudgetHistory()]);
+  const alertSettings = await getCajaChileAlertSettings();
+  const [overview, history] = await Promise.all([
+    getCajaChileBudgetOverview({ threshold: alertSettings.budgetThresholdPct / 100, enabled: alertSettings.budgetAlertEnabled }),
+    getCajaChileBudgetHistory(),
+  ]);
 
   if (!overview || !history) {
     return (

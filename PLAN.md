@@ -46,6 +46,13 @@ Ronda de mejoras del 9 de diciembre (analizar → mejorar por fases), ya en prod
   meses anteriores al primer movimiento de la cuenta. Los datos salen de
   `getCajaChileBudgetHistory()`, que solo llama esa página. Límites distintos por ámbito
   requerirían una migración y no están hechos.
+- **Alertas configurables dentro de la app (15 de diciembre):** `/caja-chile/alertas` permite
+  activar o desactivar cada aviso (presupuesto, gasto inusual, déficit y recurrentes por registrar)
+  y ajustar dos umbrales: presupuesto (50–99 %, por defecto 80 %) y gasto inusual (10–200 %, por
+  defecto 30 %). Se guardan en `cash_alert_settings` (migración `023_caja_chile_alert_settings.sql`,
+  una fila por cuenta). Si la tabla o la fila no existen, la app usa los valores anteriores, así
+  que el código no depende del orden de despliegue. No hay avisos fuera de la app (decisión del
+  usuario). Descartados por decisión del usuario: importadores CSV/Sheets.
 - **Pendiente menor:** `Sidebar.tsx` usa `window.location.assign()` hacia una ruta interna
   (aviso de `@next/next/no-location-assign-relative-destination`).
 
@@ -104,7 +111,7 @@ producción en `https://camilofinanzas.vercel.app`.
    duplicados, presupuesto, formularios y rutas API.
 5. **Cuadre de Caja autónomo.** Después de estabilizar Caja Chile, rediseñarlo como tesorería
    chilena prestable: efectivo + bancos, reservas opcionales, capital colocado y cuadre de rutas.
-6. **Importación y trazabilidad.** Crear importadores CSV/Sheets con deduplicación, vista previa
+6. ~~**Importación y trazabilidad.**~~ (descartado por el usuario) Crear importadores CSV/Sheets con deduplicación, vista previa
    y registro de origen para cada módulo que se migre a PostgreSQL.
 
 ### Trabajo posterior (no iniciar antes de cerrar Caja Chile)

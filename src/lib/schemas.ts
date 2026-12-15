@@ -121,6 +121,20 @@ export const cajaChileCategoryReviewSchema = z
 
 export type CajaChileCategoryReviewInput = z.infer<typeof cajaChileCategoryReviewSchema>;
 
+/** Preferencias de alertas dentro de la app para Caja Chile. */
+export const cajaChileAlertSettingsSchema = z
+  .object({
+    budgetAlertEnabled: z.boolean(),
+    budgetThresholdPct: z.number().int("Usa un número entero").min(50, "Mínimo 50%").max(99, "Máximo 99%"),
+    deficitAlertEnabled: z.boolean(),
+    unusualSpendEnabled: z.boolean(),
+    unusualSpendThresholdPct: z.number().int("Usa un número entero").min(10, "Mínimo 10%").max(200, "Máximo 200%"),
+    recurringAlertEnabled: z.boolean(),
+  })
+  .strict();
+
+export type CajaChileAlertSettingsInput = z.infer<typeof cajaChileAlertSettingsSchema>;
+
 /** Límites mensuales base por categoría de gasto para Caja Chile. */
 export const cajaChileBudgetsSchema = z
   .object({

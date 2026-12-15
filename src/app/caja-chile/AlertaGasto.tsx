@@ -6,11 +6,12 @@ import { formatCLP } from "@/lib/format";
 
 interface Props {
   summary: MonthlySummary[];
-  threshold?: number; // default: 30% above average
+  threshold?: number; // fracción sobre el promedio (0.3 = 30 %)
+  enabled?: boolean;
 }
 
-export default function AlertaGasto({ summary, threshold = 0.3 }: Props) {
-  if (summary.length < 3) return null;
+export default function AlertaGasto({ summary, threshold = 0.3, enabled = true }: Props) {
+  if (!enabled || summary.length < 3) return null;
 
   // Use all but last month to compute historical average
   const historical = summary.slice(0, -1);

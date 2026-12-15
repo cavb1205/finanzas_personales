@@ -125,7 +125,7 @@ export default function BudgetManager({ overview, history }: { overview: CajaChi
             <div className="mt-4 space-y-4">
               {categories.map((category) => {
                 const usage = category.usage ?? 0;
-                const isAlert = usage >= 0.8;
+                const isAlert = overview.alertsEnabled && usage >= overview.alertThreshold;
                 const inputId = `budget-${category.categoryId}`;
                 return (
                   <div key={category.categoryId} className="rounded-2xl border bg-muted/20 p-4">
@@ -156,10 +156,10 @@ export default function BudgetManager({ overview, history }: { overview: CajaChi
                     {category.monthlyLimit !== null && (
                       <>
                         <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-muted">
-                          <div className={cn("h-full rounded-full", usage >= 1 ? "bg-rose-500" : usage >= 0.8 ? "bg-amber-500" : "bg-emerald-500")} style={{ width: `${Math.min(usage * 100, 100)}%` }} />
+                          <div className={cn("h-full rounded-full", usage >= 1 ? "bg-rose-500" : isAlert ? "bg-amber-500" : "bg-emerald-500")} style={{ width: `${Math.min(usage * 100, 100)}%` }} />
                         </div>
                         <p id={`${inputId}-help`} className="mt-2 flex items-center gap-1.5 text-xs text-muted-foreground">
-                          {usage >= 1 ? <FiAlertTriangle aria-hidden="true" className="text-rose-500" size={14} /> : <FiCheckCircle aria-hidden="true" className={usage >= 0.8 ? "text-amber-500" : "text-emerald-500"} size={14} />}
+                          {usage >= 1 ? <FiAlertTriangle aria-hidden="true" className="text-rose-500" size={14} /> : <FiCheckCircle aria-hidden="true" className={isAlert ? "text-amber-500" : "text-emerald-500"} size={14} />}
                           {usage >= 1
                             ? `${formatCLP(Math.abs(category.remaining ?? 0))} por encima del límite.`
                             : `${formatCLP(category.remaining ?? 0)} disponibles · ${Math.round(usage * 100)}% usado.`}

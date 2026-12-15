@@ -22,7 +22,13 @@ export type CajaChileBudgetOverview = {
   totalSpent: number;
   remaining: number;
   alerts: CajaChileBudgetCategory[];
+  /** Fracción del límite desde la que se avisa (0.8 = 80 %). */
+  alertThreshold: number;
+  /** Si es false, `alerts` va vacío y las pantallas no resaltan categorías por uso. */
+  alertsEnabled: boolean;
 };
+
+export type BudgetAlertOptions = { threshold?: number; enabled?: boolean };
 
 type BudgetCategoryRow = {
   category_id: string;
@@ -55,8 +61,10 @@ function monthLabel(monthStart: string): string {
   );
 }
 
-export async function getCajaChileBudgetOverview(): Promise<CajaChileBudgetOverview | null> {
+export async function getCajaChileBudgetOverview(options: BudgetAlertOptions = {}): Promise<CajaChileBudgetOverview | null> {
   if (!isCajaChilePostgresEnabled()) return null;
+  const alertThreshold = options.threshold ?? 0.8;
+  const alertsEnabled = options.enabled ?? true;
   const currentMonthStart = chileMonthStart();
 
   const { rows } = await getDatabasePool().query<BudgetCategoryRow>(
@@ -108,8 +116,8 @@ export async function getCajaChileBudgetOverview(): Promise<CajaChileBudgetOverv
   const configured = categories.filter((category) => category.monthlyLimit !== null);
   const totalLimit = configured.reduce((total, category) => total + (category.monthlyLimit ?? 0), 0);
   const totalSpent = configured.reduce((total, category) => total + category.spent, 0);
-  const alerts = configured
-    .filter((category) => (category.usage ?? 0) >= 0.8)
+  const alerts = (alertsEnabled ? configured : [])
+    .filter((category) => (category.usage ?? 0) >= alertThreshold)
     .toSorted((left, right) => (right.usage ?? 0) - (left.usage ?? 0));
 
   return {
@@ -120,6 +128,8 @@ export async function getCajaChileBudgetOverview(): Promise<CajaChileBudgetOverv
     totalSpent,
     remaining: totalLimit - totalSpent,
     alerts,
+    alertThreshold,
+    alertsEnabled,
   };
 }
 

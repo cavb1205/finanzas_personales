@@ -5,6 +5,7 @@ import { cashLedgerRepository } from "@/lib/finance";
 import CajaChileCharts from "./CajaChileCharts";
 import ProyeccionCard from "./ProyeccionCard";
 import AlertaGasto from "./AlertaGasto";
+import { getCajaChileAlertSettings } from "@/lib/finance/caja-chile-alert-settings";
 import ComparacionMeses from "./ComparacionMeses";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import Link from "next/link";
@@ -20,9 +21,10 @@ import CajaChileShortTermPanel from "./CajaChileShortTermPanel";
 export const dynamic = "force-dynamic";
 
 export default async function CajaChilePage() {
+  const alertSettings = await getCajaChileAlertSettings();
   const [{ transactions, summary }, budgetOverview, categories, recurringOverview] = await Promise.all([
     cashLedgerRepository.getCashLedger("chile"),
-    getCajaChileBudgetOverview(),
+    getCajaChileBudgetOverview({ threshold: alertSettings.budgetThresholdPct / 100, enabled: alertSettings.budgetAlertEnabled }),
     getCajaChileCategories(),
     getCajaChileRecurringOverview(),
   ]);
@@ -39,6 +41,7 @@ export default async function CajaChilePage() {
   const activeRecurring = recurringOverview ? recurringOverview.rules.filter((rule) => rule.isActive).length : 0;
   const manageLinks = [
     { href: "/caja-chile/presupuestos", label: "Presupuestos" },
+    { href: "/caja-chile/alertas", label: "Alertas" },
     { href: "/caja-chile/categorias", label: "Categorías" },
     { href: "/caja-chile/recurrentes", label: activeRecurring > 0 ? `Recurrentes (${activeRecurring})` : "Recurrentes" },
     { href: "/caja-chile/categorizar", label: "Categorizar historial" },
@@ -67,7 +70,7 @@ export default async function CajaChilePage() {
 
       <CajaChileOverview transactions={transactions} />
 
-      <AlertaGasto summary={summary} />
+      <AlertaGasto summary={summary} threshold={alertSettings.unusualSpendThresholdPct / 100} enabled={alertSettings.unusualSpendEnabled} />
 
       <Tabs defaultValue="movimientos">
         <TabsList aria-label="Secciones de Caja Chile" className="w-full sm:w-fit">
@@ -83,7 +86,7 @@ export default async function CajaChilePage() {
 
         <TabsContent value="resumen" className="mt-6 space-y-6">
           <CajaChileShortTermPanel transactions={transactions} budgetOverview={budgetOverview} />
-          <CajaChileActionPanel transactions={transactions} budgetOverview={budgetOverview} recurringOverview={recurringOverview} />
+          <CajaChileActionPanel transactions={transactions} budgetOverview={budgetOverview} recurringOverview={recurringOverview} settings={alertSettings} />
           <CajaChileBudgetSummary overview={budgetOverview} />
           <CajaChileRecurringPanel overview={recurringOverview} />
           <ProyeccionCard summary={summary} currentMonthKey={currentMonthKey} />
