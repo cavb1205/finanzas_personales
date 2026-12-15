@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useId, useMemo, useState } from "react";
-import { useController, useForm, useWatch, type Resolver } from "react-hook-form";
+import { Controller, useForm, useWatch, type Resolver } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import Link from "next/link";
 import { toast } from "sonner";
@@ -120,6 +120,7 @@ export default function CajaChileTransactionDrawer({
   const [fetchedCategories, setFetchedCategories] = useState<CajaChileCategory[] | null>(null);
   const [categoryLoadError, setCategoryLoadError] = useState<string | null>(null);
   const [showDetails, setShowDetails] = useState(Boolean(editRow?.descripcion || editRow?.merchant || editRow?.notes));
+  const [detailsSource, setDetailsSource] = useState<typeof editRow | "closed">(open ? editRow : "closed");
   const formId = useId();
   const dateId = `${formId}-date`;
   const descriptionId = `${formId}-description`;
@@ -143,11 +144,6 @@ export default function CajaChileTransactionDrawer({
   const movementKind = useWatch({ control, name: "movementKind", defaultValue: "expense" });
   const selectedCategory = useWatch({ control, name: "categorySlug", defaultValue: "groceries" });
   const moneyScope = useWatch({ control, name: "moneyScope", defaultValue: "personal" });
-  const { field: dateField } = useController({
-    control,
-    name: "fecha",
-    defaultValue: todayDDMMYYYY(),
-  });
 
   const resolvedCategories = categories ?? fetchedCategories;
   const isLoadingCategories = categories === undefined && fetchedCategories === null && categoryLoadError === null;
@@ -191,8 +187,14 @@ export default function CajaChileTransactionDrawer({
   useEffect(() => {
     if (!open) return;
     reset(toFormValues(editRow, categories));
-    setShowDetails(Boolean(editRow?.descripcion || editRow?.merchant || editRow?.notes));
   }, [categories, editRow, open, reset]);
+
+  // Al abrir el panel (o cambiar la fila editada) se recalcula si el detalle va expandido.
+  const currentDetailsSource = open ? editRow : "closed";
+  if (detailsSource !== currentDetailsSource) {
+    setDetailsSource(currentDetailsSource);
+    if (open) setShowDetails(Boolean(editRow?.descripcion || editRow?.merchant || editRow?.notes));
+  }
 
   useEffect(() => {
     if (!open || categories !== undefined || fetchedCategories === null) return;
@@ -376,16 +378,23 @@ export default function CajaChileTransactionDrawer({
 
           <div className="space-y-2">
             <label htmlFor={dateId} className="text-sm font-semibold">Fecha</label>
-            <Input
-              id={dateId}
-              type="date"
-              ref={dateField.ref}
-              name={dateField.name}
-              value={toInputDate(dateField.value)}
-              onBlur={dateField.onBlur}
-              onChange={(event) => dateField.onChange(fromInputDate(event.target.value))}
-              aria-invalid={Boolean(errors.fecha)}
-              aria-describedby={errors.fecha ? `${dateId}-error` : undefined}
+            <Controller
+              control={control}
+              name="fecha"
+              defaultValue={todayDDMMYYYY()}
+              render={({ field }) => (
+                <Input
+                  id={dateId}
+                  type="date"
+                  ref={field.ref}
+                  name={field.name}
+                  value={toInputDate(field.value)}
+                  onBlur={field.onBlur}
+                  onChange={(event) => field.onChange(fromInputDate(event.target.value))}
+                  aria-invalid={Boolean(errors.fecha)}
+                  aria-describedby={errors.fecha ? `${dateId}-error` : undefined}
+                />
+              )}
             />
             <ErrorMessage id={`${dateId}-error`} message={errors.fecha?.message} />
           </div>

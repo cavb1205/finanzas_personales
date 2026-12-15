@@ -279,6 +279,8 @@ export default function CashReconciliationManager({ overview }: Props) {
     const lastAttempt = lastSyncAttemptAt ? new Date(lastSyncAttemptAt).getTime() : 0;
     if (Date.now() - lastAttempt < AUTO_SYNC_MIN_INTERVAL_MS) return;
     autoSyncStarted.current = true;
+    // Sincronización única con un sistema externo (my-money-app); el indicador debe encenderse al iniciarla.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     setIsSyncing(true);
     fetch("/api/cuadre-caja/sincronizar-sistema", { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" })
       .catch(() => null)

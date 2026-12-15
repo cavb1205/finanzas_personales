@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { useForm, type Resolver } from "react-hook-form";
+import { useForm, useWatch, type Resolver } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { toast } from "sonner";
 import { busetaSchema, type BusetaInput } from "@/lib/schemas";
@@ -42,8 +42,9 @@ function NumberField({ label, name, register, error }: { label: string; name: st
 
 export default function BusetaDrawer({ open, onOpenChange, editRow, onSuccess }: Props) {
   const isEdit = Boolean(editRow);
-  const [reviewStatus, setReviewStatus] = useState<BusetaEntryStatus>("confirmed");
-  const { register, handleSubmit, reset, setValue, watch, formState: { errors, isSubmitting } } = useForm<BusetaInput>({
+  const [reviewStatus, setReviewStatus] = useState<BusetaEntryStatus>(() => open && editRow ? (editRow.status === "pending_review" ? "confirmed" : editRow.status) : "confirmed");
+  const [statusSource, setStatusSource] = useState<typeof editRow | "closed">(open ? editRow : "closed");
+  const { register, handleSubmit, reset, setValue, control, formState: { errors, isSubmitting } } = useForm<BusetaInput>({
     resolver: zodResolver(busetaSchema) as Resolver<BusetaInput>,
     defaultValues: emptyValues(),
   });
@@ -51,16 +52,20 @@ export default function BusetaDrawer({ open, onOpenChange, editRow, onSuccess }:
   useEffect(() => {
     if (open && editRow) {
       reset({ fecha: editRow.fecha, buseta: editRow.buseta, ruta: editRow.ruta, pasajeros: editRow.pasajeros, precioPasaje: editRow.precioPasaje, brutoTotal: editRow.brutoTotal, acpm: editRow.acpm, basico: editRow.basico, varios: editRow.varios, montajeLlanta: editRow.montajeLlanta, otros: editRow.otros, totalGastos: editRow.totalGastos, netoTotal: editRow.netoTotal, nota: editRow.nota });
-      // Abrir una boleta desde "Revisar y confirmar" debe dejar lista la
-      // acción esperada; el usuario todavía puede elegir Pendiente o Rechazado.
-      setReviewStatus(editRow.status === "pending_review" ? "confirmed" : editRow.status);
     } else if (open) {
       reset(emptyValues());
-      setReviewStatus("confirmed");
     }
   }, [open, editRow, reset]);
 
-  const fechaValue = watch("fecha");
+  // Abrir una boleta desde "Revisar y confirmar" debe dejar lista la
+  // acción esperada; el usuario todavía puede elegir Pendiente o Rechazado.
+  const currentStatusSource = open ? editRow : "closed";
+  if (statusSource !== currentStatusSource) {
+    setStatusSource(currentStatusSource);
+    if (open) setReviewStatus(editRow ? (editRow.status === "pending_review" ? "confirmed" : editRow.status) : "confirmed");
+  }
+
+  const fechaValue = useWatch({ control, name: "fecha" });
 
   async function onSubmit(data: BusetaInput) {
     const payload = {

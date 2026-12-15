@@ -83,10 +83,6 @@ export default function PrestamoDrawer({ open, onOpenChange, editRow, onSuccess,
   const fecha = useWatch({ control, name: "fecha", defaultValue: todayDDMMYYYY() });
 
   useEffect(() => {
-    if (!peopleProp) setLoadedPeople([]);
-  }, [peopleProp]);
-
-  useEffect(() => {
     if (!open || peopleProp) return;
     let active = true;
     fetch("/api/transactions/prestamos", { credentials: "same-origin" })

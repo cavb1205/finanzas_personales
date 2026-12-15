@@ -350,11 +350,14 @@ function PayDialog({
   onPaid: () => void;
 }) {
   const [source, setSource] = useState("");
+  const [wasOpen, setWasOpen] = useState(open);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
-  useEffect(() => {
+  // Cada vez que el panel pasa de cerrado a abierto, no hay origen preseleccionado.
+  if (wasOpen !== open) {
+    setWasOpen(open);
     if (open) setSource("");
-  }, [open]);
+  }
 
   const sources = [
     ...overview.accounts.map((item) => ({

@@ -47,7 +47,6 @@
     "vitest": "^4.1.10"
   },
   "overrides": {
-    "qs": "^6.17.1",
-    "eslint-plugin-react-hooks": "7.0.1"
+    "qs": "^6.17.1"
   }
 }

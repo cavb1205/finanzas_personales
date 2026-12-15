@@ -38,7 +38,8 @@ export default function PortfolioWorkspace({ snapshot }: { snapshot: PortfolioSn
   const [deleting, setDeleting] = useState(false);
   const [visibleOperations, setVisibleOperations] = useState(20);
   const [prices, setPrices] = useState<PriceState>({ prices: {}, fetchedAt: null });
-  const [loadingPrices, setLoadingPrices] = useState(true);
+  const [loadingPrices, setLoadingPrices] = useState(() => Boolean(snapshot.positions.map((position) => position.marketSymbol).join(",")));
+  const [operationsKey, setOperationsKey] = useState(snapshot.operations.length);
   const symbols = useMemo(() => snapshot.positions.map((position) => position.marketSymbol).join(","), [snapshot.positions]);
 
   const loadPrices = useCallback(async () => {
@@ -51,8 +52,22 @@ export default function PortfolioWorkspace({ snapshot }: { snapshot: PortfolioSn
     } finally { setLoadingPrices(false); }
   }, [symbols]);
 
-  useEffect(() => { void loadPrices(); }, [loadPrices]);
-  useEffect(() => { setVisibleOperations(20); }, [snapshot.operations.length]);
+  useEffect(() => {
+    let active = true;
+    if (!symbols) return;
+    fetch(`/api/portfolio/prices?symbols=${encodeURIComponent(symbols)}`)
+      .then(async (response) => ({ ok: response.ok, payload: await response.json() }))
+      .then(({ ok, payload }) => { if (active && ok) setPrices({ prices: payload.prices ?? {}, fetchedAt: payload.fetchedAt ?? null }); })
+      .catch(() => null)
+      .finally(() => { if (active) setLoadingPrices(false); });
+    return () => { active = false; };
+  }, [symbols]);
+
+  // Al cambiar la cantidad de operaciones se reinicia la paginación (ajuste durante el render).
+  if (operationsKey !== snapshot.operations.length) {
+    setOperationsKey(snapshot.operations.length);
+    setVisibleOperations(20);
+  }
 
   const valuation = snapshot.positions.reduce((total, position) => {
     const price = prices.prices[position.marketSymbol];
@@ -79,11 +94,13 @@ export default function PortfolioWorkspace({ snapshot }: { snapshot: PortfolioSn
       const month = operation.occurredOn.slice(0, 7);
       monthly.set(month, (monthly.get(month) ?? 0) + sign * amount);
     }
+    const flow: { month: string; netAmount: number; accumulated: number }[] = [];
     let accumulated = 0;
-    return Array.from(monthly.entries()).sort(([left], [right]) => left.localeCompare(right)).map(([month, netAmount]) => {
+    for (const [month, netAmount] of Array.from(monthly.entries()).sort(([left], [right]) => left.localeCompare(right))) {
       accumulated += netAmount;
-      return { month, netAmount, accumulated };
-    }).slice(-12);
+      flow.push({ month, netAmount, accumulated });
+    }
+    return flow.slice(-12);
   }, [snapshot.operations]);
   const operations = snapshot.operations.slice(0, visibleOperations);
 
