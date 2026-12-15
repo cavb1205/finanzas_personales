@@ -30,9 +30,11 @@ Ronda de mejoras del 9 de diciembre (analizar → mejorar por fases), ya en prod
   en los filtros de `TransactionTable`.
 - **Foco visible:** los componentes de `ui/` ya traen anillo de foco; el 15 de diciembre se
   oscureció `--ring` en modo claro (de `oklch(0.708)` a `oklch(0.55)`) para superar 3:1.
-- **Accesibilidad aún pendiente:** objetivos táctiles de 44 px (el botón por defecto mide 32 px
-  y las variantes `xs`/`icon-xs` 24 px; subirlos cambia el diseño de tablas y paneles) y una
-  auditoría completa de contraste de texto secundario sobre fondos `muted`.
+- **Zonas táctiles:** en pantallas táctiles (`pointer: coarse`) los botones `default`, `sm`, `lg`
+  e `icon*`, los campos y los selectores miden 44 px (`pointer-coarse:` en `components/ui`).
+  Las variantes `xs` e `icon-xs` (24 px) se dejaron igual, por cumplir el mínimo de WCAG 2.5.8.
+- **Accesibilidad aún pendiente:** auditoría completa de contraste de texto secundario sobre
+  fondos `muted`.
 - **Pruebas de Caja Chile:** `caja-chile-recurring.test.ts` y `caja-chile-budgets.test.ts`
   cubren fechas recurrentes, bloqueo de duplicados, reversión de transacciones, alertas al 80 %
   y mes de Chile (63 pruebas en total). Usan un `getDatabasePool` simulado; `vitest.config.ts`
