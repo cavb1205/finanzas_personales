@@ -54,7 +54,7 @@ function isCajaChilePostgresEnabled(): boolean {
   return provider === "postgres";
 }
 
-function nextOccurrence(dayOfMonth: number): string {
+export function nextOccurrence(dayOfMonth: number): string {
   const now = new Date();
   const candidate = new Date(now.getFullYear(), now.getMonth(), dayOfMonth);
   if (candidate < new Date(now.getFullYear(), now.getMonth(), now.getDate())) {
@@ -81,7 +81,7 @@ function addDays(date: Date, days: number): Date {
   return copy;
 }
 
-function buildOccurrences(rules: CajaChileRecurringRule[], completed: Map<string, number>, start: Date, end: Date): CajaChileRecurringOccurrence[] {
+export function buildOccurrences(rules: CajaChileRecurringRule[], completed: Map<string, number>, start: Date, end: Date): CajaChileRecurringOccurrence[] {
   const result: CajaChileRecurringOccurrence[] = [];
   for (const rule of rules) {
     if (!rule.isActive) continue;

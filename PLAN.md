@@ -33,6 +33,10 @@ Ronda de mejoras del 9 de diciembre (analizar → mejorar por fases), ya en prod
 - **Accesibilidad aún pendiente:** objetivos táctiles de 44 px (el botón por defecto mide 32 px
   y las variantes `xs`/`icon-xs` 24 px; subirlos cambia el diseño de tablas y paneles) y una
   auditoría completa de contraste de texto secundario sobre fondos `muted`.
+- **Pruebas de Caja Chile:** `caja-chile-recurring.test.ts` y `caja-chile-budgets.test.ts`
+  cubren fechas recurrentes, bloqueo de duplicados, reversión de transacciones, alertas al 80 %
+  y mes de Chile (63 pruebas en total). Usan un `getDatabasePool` simulado; `vitest.config.ts`
+  define el alias `@/`. Siguen sin pruebas los formularios y las rutas API.
 - **Pendiente menor:** `Sidebar.tsx` usa `window.location.assign()` hacia una ruta interna
   (aviso de `@next/next/no-location-assign-relative-destination`).
 
