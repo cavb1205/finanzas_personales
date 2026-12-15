@@ -1,8 +1,37 @@
 # MiCaja — Plan de Mejoras y memoria operativa
 
-> Última actualización: 11 de agosto de 2026. Este documento registra el estado
+> Última actualización: 15 de diciembre de 2026. Este documento registra el estado
 > operativo real del proyecto; las fases históricas se conservan más abajo como
-> referencia técnica.
+> referencia técnica y pueden estar desactualizadas (ver “Estado a diciembre de 2026”).
+
+## Estado a diciembre de 2026
+
+Ronda de mejoras del 9 de diciembre (analizar → mejorar por fases), ya en producción:
+
+- **Fase 1 — seguridad y limpieza** (commit `b169456`): endurecimiento de autenticación
+  (migración `022_auth_login_attempts.sql`, intentos de acceso) y carga de páginas más rápida.
+- **Fase 2 — rendimiento** (commit `fd01af8`): las funciones de Vercel corren en `sfo1`
+  (`vercel.json`), junto a PostgreSQL en DigitalOcean SFO2. No volver a `iad1`.
+- **Fase 3 — móvil y claridad** (commit `92b890a`): barra inferior con cinco accesos
+  (Inicio · Caja Chile · Cuadre · Colombia · Más), “+” con selector de módulo, inicio sin
+  cifras duplicadas, Caja Chile con movimientos primero, textos de al menos 12 px,
+  zonas seguras de iOS e íconos PNG.
+- **Lint:** se quitó la fijación de `eslint-plugin-react-hooks` (7.0.1) en `overrides`; el
+  proyecto resuelve 7.1.x con cero errores. Los efectos que reiniciaban estado al abrir un
+  panel se reescribieron como ajuste durante el render (`CajaChileTransactionDrawer`,
+  `BusetaDrawer`, `PayrollManager`, `PortfolioWorkspace`); el único `eslint-disable` es la
+  sincronización única con my-money-app en `CashReconciliationManager`.
+- **Migraciones aplicadas:** `001` a `022` en `db/migrations/` (incluyen Cuadre de Caja,
+  portafolio, busetas, wallets de Colombia, préstamos e inmueble). Los módulos con fuente
+  de datos configurable usan `CASH_CHILE_DATA_SOURCE`, `CASH_COLOMBIA_DATA_SOURCE`,
+  `FINANCE_DATA_SOURCE` y `PRESTAMOS_DATA_SOURCE`.
+- **Accesibilidad ya resuelta** (la Fase 2 histórica de abajo las lista como faltantes):
+  enlace “Saltar al contenido”, `prefers-reduced-motion` en `globals.css` y `useTransition`
+  en los filtros de `TransactionTable`.
+- **Accesibilidad aún sin verificar:** estilos `focus-visible` propios, objetivos táctiles de
+  44 px y auditoría de contraste.
+- **Pendiente menor:** `Sidebar.tsx` usa `window.location.assign()` hacia una ruta interna
+  (aviso de `@next/next/no-location-assign-relative-destination`).
 
 ## Criterio visual transversal (agosto 2026)
 
@@ -142,8 +171,8 @@ El estado actual es híbrido: Caja Chile usa PostgreSQL y el resto mantiene Shee
 **Issues a resolver:**
 - `src/components/Sidebar.tsx` — Ya tiene `role="navigation"` y `aria-label` ✅
 - `src/components/BottomNav.tsx` — Ya tiene `aria-label` y `aria-current` ✅
-- **Falta:** skip-nav link para keyboard users
-- **Falta:** `prefers-reduced-motion` en globals.css
+- skip-nav link para keyboard users ✅ (`AppShell.tsx`)
+- `prefers-reduced-motion` en globals.css ✅
 - **Falta:** focus-visible custom styles
 - **Falta:** touch targets 44px verification
 - **Falta:** color contrast audit
