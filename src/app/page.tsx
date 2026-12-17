@@ -22,6 +22,7 @@ import { getTreasuryDashboardSummary } from "@/lib/finance/cash-reconciliation";
 import { getCajaChileAlertSettings } from "@/lib/finance/caja-chile-alert-settings";
 import { getCajaChileBudgetOverview } from "@/lib/finance/caja-chile-budgets";
 import { getCajaChileRecurringOverview, santiagoToday } from "@/lib/finance/caja-chile-recurring";
+import { getUsdRates, toUsd } from "@/lib/fx";
 import { monthToDate, previousMonth, sumCategory } from "@/lib/finance/home-summary";
 import { getBusetaSnapshot } from "@/lib/finance/busetas";
 import { getPortfolioSnapshot } from "@/lib/finance/portfolio";
@@ -148,7 +149,7 @@ function RecentMovement({ fecha, category, description, amount, isIncome }: { fe
 }
 
 export default async function Dashboard() {
-  const [chileR, colombiaR, treasuryR, loansR, portfolioR, inmuebleR, busetasR, alertsR] = await Promise.all([
+  const [chileR, colombiaR, treasuryR, loansR, portfolioR, inmuebleR, busetasR, alertsR, fxR] = await Promise.all([
     load("Caja Chile", () => cashLedgerRepository.getCashLedger("chile")),
     load("Caja Colombia", () => cashLedgerRepository.getCashLedger("colombia")),
     load("Cuadre de Caja", () => getTreasuryDashboardSummary()),
@@ -164,6 +165,7 @@ export default async function Dashboard() {
       ]);
       return { settings, budgets, recurring };
     }),
+    load("Tasas de cambio", () => getUsdRates()),
   ]);
 
   const chileNow = dateParts("America/Santiago");
@@ -185,6 +187,11 @@ export default async function Dashboard() {
   const inmueble = inmuebleR.ok ? inmuebleR.value : null;
   const busetas = busetasR.ok ? busetasR.value : null;
   const alerts = alertsR.ok ? alertsR.value : null;
+  const fx = fxR.ok ? fxR.value : null;
+  const clpUsd = fx && treasury ? toUsd(treasury.netLendable, fx.clp) : null;
+  const copUsd = fx && colombia && colombia.availableBalance != null ? toUsd(colombia.availableBalance, fx.cop) : null;
+  const investedUsd = portfolio ? portfolio.summary.capitalInPositions : null;
+  const totalUsd = clpUsd !== null || copUsd !== null || investedUsd !== null ? (clpUsd ?? 0) + (copUsd ?? 0) + (investedUsd ?? 0) : null;
 
   const CUOTA = "Cuota de inmueble";
   const chileNowMonth = chile ? monthToDate(chile.transactions, chileYear, chileMonth, chileDay) : null;
@@ -216,7 +223,7 @@ export default async function Dashboard() {
   if (busetas && busetas.pendingCount > 0) attention.push({ href: "/busetas", icon: FiTruck, title: "Reportes de Busetas por revisar", detail: `${busetas.pendingCount} reporte${busetas.pendingCount === 1 ? "" : "s"} pendiente${busetas.pendingCount === 1 ? "" : "s"} no entra${busetas.pendingCount === 1 ? "" : "n"} en el resultado.`, tone: "warning" });
   if (chileNowMonth && (alerts?.settings.deficitAlertEnabled ?? true) && chileNowMonth.balance < 0) attention.push({ href: "/caja-chile", icon: FiArrowDownRight, title: "Caja Chile va en déficit", detail: `${formatCLP(Math.abs(chileNowMonth.balance))} más de gastos que ingresos en ${monthLabel(chileNow.monthKey, "es-CL")}.`, tone: "negative" });
 
-  const failedBlocks = [chileR, colombiaR, treasuryR, loansR, portfolioR, inmuebleR, busetasR, alertsR].filter((block) => !block.ok).length;
+  const failedBlocks = [chileR, colombiaR, treasuryR, loansR, portfolioR, inmuebleR, busetasR, alertsR, fxR].filter((block) => !block.ok).length;
   const todayLabel = new Intl.DateTimeFormat("es-CL", { timeZone: "America/Santiago", weekday: "long", day: "numeric", month: "long", year: "numeric" }).format(new Date());
   const treasuryUpdated = treasury ? updatedLabel(treasury.lastUpdatedAt) : null;
 
@@ -267,6 +274,23 @@ export default async function Dashboard() {
             <ModuleCard href="/caja-colombia" icon={FiGlobe} title="Caja Colombia" eyebrow="Disponible hoy · COP" value={colombia.availableBalance === null || colombia.availableBalance === undefined ? "Sin dato" : formatCOP(colombia.availableBalance)} detail={colombia.availableBalance === null || colombia.availableBalance === undefined ? "Esta fuente no entrega el saldo disponible." : "Banco más efectivo."} tone="neutral" footer="Ver movimientos" />
           ) : <Unavailable title="Caja Colombia" />}
         </div>
+        {fx ? (
+          <Card className="border-border/70 bg-card/80 shadow-sm">
+            <CardContent className="space-y-3 p-4 sm:p-5">
+              <div className="flex items-start justify-between gap-3">
+                <div><h3 className="text-base font-semibold">Resumen en dólares</h3><p className="mt-0.5 text-xs font-medium text-muted-foreground">Referencial · no mezcla las cajas, solo las expresa en USD</p></div>
+                <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-white/10 text-slate-300"><FiDollarSign aria-hidden="true" size={17} /></span>
+              </div>
+              <p className="font-mono text-2xl font-bold tracking-tight">{totalUsd === null ? "Sin dato" : formatUSD(totalUsd)}</p>
+              <dl className="grid gap-2 text-sm sm:grid-cols-3">
+                <div><dt className="text-xs text-muted-foreground">Disponible Chile</dt><dd className="font-mono font-medium">{clpUsd === null ? "Sin dato" : formatUSD(clpUsd)}</dd></div>
+                <div><dt className="text-xs text-muted-foreground">Disponible Colombia</dt><dd className="font-mono font-medium">{copUsd === null ? "Sin dato" : formatUSD(copUsd)}</dd></div>
+                <div><dt className="text-xs text-muted-foreground">Invertido en portafolio</dt><dd className="font-mono font-medium">{investedUsd === null ? "Sin dato" : formatUSD(investedUsd)}</dd></div>
+              </dl>
+              <p className="border-t pt-3 text-xs text-muted-foreground">1 USD = {formatNumber(Math.round(fx.clp))} CLP = {formatNumber(Math.round(fx.cop))} COP{fx.updatedAt ? ` · tasas del ${updatedLabel(fx.updatedAt)?.split(",")[0] ?? ""}` : ""}. No incluye préstamos ni el inmueble.</p>
+            </CardContent>
+          </Card>
+        ) : fxR.ok ? null : <Unavailable title="Resumen en dólares" />}
       </section>
 
       <section className="space-y-3" aria-labelledby="commitments-title">
