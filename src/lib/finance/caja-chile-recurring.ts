@@ -54,8 +54,15 @@ function isCajaChilePostgresEnabled(): boolean {
   return provider === "postgres";
 }
 
-export function nextOccurrence(dayOfMonth: number): string {
-  const now = new Date();
+/** Fecha de hoy en Santiago como Date local (medianoche), sin depender de la zona del servidor (UTC en Vercel). */
+export function santiagoToday(now = new Date()): Date {
+  const parts = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Santiago", year: "numeric", month: "2-digit", day: "2-digit" }).formatToParts(now);
+  const value = (type: Intl.DateTimeFormatPartTypes) => Number(parts.find((part) => part.type === type)?.value);
+  return new Date(value("year"), value("month") - 1, value("day"));
+}
+
+export function nextOccurrence(dayOfMonth: number, today = santiagoToday()): string {
+  const now = today;
   const candidate = new Date(now.getFullYear(), now.getMonth(), dayOfMonth);
   if (candidate < new Date(now.getFullYear(), now.getMonth(), now.getDate())) {
     candidate.setMonth(candidate.getMonth() + 1);
@@ -71,7 +78,7 @@ function toIsoDate(value: string | Date): string {
 }
 
 function todayIso(): string {
-  const now = new Date();
+  const now = santiagoToday();
   return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
 }
 
@@ -139,7 +146,7 @@ async function getRules(): Promise<CajaChileRecurringRule[]> {
 
 export async function getCajaChileRecurringOverview(): Promise<CajaChileRecurringOverview | null> {
   if (!isCajaChilePostgresEnabled()) return null;
-  const now = new Date();
+  const now = santiagoToday();
   const start = addDays(now, -7);
   const end = addDays(now, 30);
   const [rules, categories, occurrenceResult] = await Promise.all([

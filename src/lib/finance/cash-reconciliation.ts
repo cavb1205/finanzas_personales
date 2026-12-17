@@ -70,6 +70,8 @@ export type TreasuryDashboardSummary = {
   systemCash: number;
   immediatelyLendable: number;
   unpaidPayroll: number;
+  /** Parte de `unpaidPayroll` cuyo sábado de pago ya llegó (Santiago). */
+  duePayroll: number;
   netLendable: number;
   differenceAgainstSystem: number;
   lastUpdatedAt: string | null;
@@ -203,6 +205,10 @@ export async function getCashReconciliationOverview(): Promise<CashReconciliatio
   };
 }
 
+function santiagoDate(now = new Date()): string {
+  return new Intl.DateTimeFormat("en-CA", { timeZone: "America/Santiago", year: "numeric", month: "2-digit", day: "2-digit" }).format(now);
+}
+
 export async function getTreasuryDashboardSummary(): Promise<TreasuryDashboardSummary> {
   const [balanceResult, payrollResult, updatedResult] = await Promise.all([
     getDatabasePool().query<{ bank_balance: string; physical_cash: string; system_cash: string }>(
@@ -211,15 +217,18 @@ export async function getTreasuryDashboardSummary(): Promise<TreasuryDashboardSu
          (SELECT COALESCE(SUM(physical_cash), 0) FROM treasury_routes WHERE is_active = TRUE)::text AS physical_cash,
          (SELECT COALESCE(SUM(system_cash), 0) FROM treasury_routes WHERE is_active = TRUE)::text AS system_cash`
     ),
-    getDatabasePool().query<{ unpaid_payroll: string }>(
-      `SELECT COALESCE(SUM(ROUND(COALESCE(collections.total, 0) * week.commission_rate / 100)), 0)::text AS unpaid_payroll
+    getDatabasePool().query<{ unpaid_payroll: string; due_payroll: string }>(
+      `SELECT
+         COALESCE(SUM(ROUND(COALESCE(collections.total, 0) * week.commission_rate / 100)), 0)::text AS unpaid_payroll,
+         COALESCE(SUM(ROUND(COALESCE(collections.total, 0) * week.commission_rate / 100)) FILTER (WHERE week.week_start + 5 <= $1::date), 0)::text AS due_payroll
        FROM treasury_payroll_weeks AS week
        LEFT JOIN (
          SELECT payroll_week_id, SUM(amount) AS total
          FROM treasury_payroll_collections
          GROUP BY payroll_week_id
        ) AS collections ON collections.payroll_week_id = week.id
-       WHERE week.status = 'open'`
+       WHERE week.status = 'open'`,
+      [santiagoDate()]
     ),
     getDatabasePool().query<{ updated_at: string | Date }>(
       `SELECT MAX(updated_at) AS updated_at
@@ -234,6 +243,7 @@ export async function getTreasuryDashboardSummary(): Promise<TreasuryDashboardSu
   const physicalCash = Number(balanceResult.rows[0]?.physical_cash ?? 0);
   const systemCash = Number(balanceResult.rows[0]?.system_cash ?? 0);
   const unpaidPayroll = Number(payrollResult.rows[0]?.unpaid_payroll ?? 0);
+  const duePayroll = Number(payrollResult.rows[0]?.due_payroll ?? 0);
   const immediatelyLendable = bankBalance + physicalCash;
   return {
     bankBalance,
@@ -241,6 +251,7 @@ export async function getTreasuryDashboardSummary(): Promise<TreasuryDashboardSu
     systemCash,
     immediatelyLendable,
     unpaidPayroll,
+    duePayroll,
     netLendable: immediatelyLendable - unpaidPayroll,
     differenceAgainstSystem: immediatelyLendable - systemCash,
     lastUpdatedAt: updatedResult.rows[0]?.updated_at ? iso(updatedResult.rows[0].updated_at) : null,

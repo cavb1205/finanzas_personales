@@ -49,20 +49,26 @@ describe("nextOccurrence", () => {
 
   it("devuelve el día de hoy si coincide", () => {
     vi.useFakeTimers();
-    vi.setSystemTime(new Date(2026, 11, 15, 10));
+    vi.setSystemTime(new Date("2026-12-15T15:00:00Z"));
     expect(nextOccurrence(15)).toBe("2026-12-15");
   });
 
   it("pasa al mes siguiente si el día ya pasó", () => {
     vi.useFakeTimers();
-    vi.setSystemTime(new Date(2026, 11, 15, 10));
+    vi.setSystemTime(new Date("2026-12-15T15:00:00Z"));
     expect(nextOccurrence(5)).toBe("2027-01-05");
   });
 
   it("se queda en el mes actual si el día aún no llega", () => {
     vi.useFakeTimers();
-    vi.setSystemTime(new Date(2026, 11, 15, 10));
+    vi.setSystemTime(new Date("2026-12-15T15:00:00Z"));
     expect(nextOccurrence(28)).toBe("2026-12-28");
+  });
+
+  it("usa la fecha de Santiago aunque en UTC ya sea el día siguiente", () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date("2027-01-01T02:00:00Z")); // 31 de diciembre, 23:00 en Santiago
+    expect(nextOccurrence(31)).toBe("2026-12-31");
   });
 });
 
@@ -133,7 +139,7 @@ describe("completeCajaChileRecurringOccurrence", () => {
     release.mockClear();
     existingOccurrence = false;
     vi.useFakeTimers();
-    vi.setSystemTime(new Date(2026, 11, 15, 10));
+    vi.setSystemTime(new Date("2026-12-15T15:00:00Z"));
     responder = (sql) => {
       if (sql.includes("FROM cash_recurring_rules AS rule")) return { rows: [ruleRow] };
       if (sql.includes("FROM cash_recurring_rule_occurrences")) return { rows: existingOccurrence ? [{ id: "1" }] : [] };

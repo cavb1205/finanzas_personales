@@ -1,6 +1,7 @@
 import Link from "next/link";
 import {
   FiActivity,
+  FiAlertTriangle,
   FiArrowDownRight,
   FiArrowUpRight,
   FiBriefcase,
@@ -18,11 +19,14 @@ import { cn } from "@/lib/utils";
 import { formatCLP, formatCOP, formatNumber, formatUSD } from "@/lib/format";
 import { cashLedgerRepository } from "@/lib/finance";
 import { getTreasuryDashboardSummary } from "@/lib/finance/cash-reconciliation";
+import { getCajaChileAlertSettings } from "@/lib/finance/caja-chile-alert-settings";
+import { getCajaChileBudgetOverview } from "@/lib/finance/caja-chile-budgets";
+import { getCajaChileRecurringOverview, santiagoToday } from "@/lib/finance/caja-chile-recurring";
+import { monthToDate, previousMonth, sumCategory } from "@/lib/finance/home-summary";
 import { getBusetaSnapshot } from "@/lib/finance/busetas";
 import { getPortfolioSnapshot } from "@/lib/finance/portfolio";
 import { loansRepository } from "@/lib/loans/repository";
 import { realEstateRepository } from "@/lib/real-estate/repository";
-import DashboardCharts from "./DashboardCharts";
 
 export const dynamic = "force-dynamic";
 
@@ -52,6 +56,40 @@ function monthKey(fecha: string): string {
   const parts = fecha.includes("/") ? fecha.split("/") : fecha.split("-");
   if (parts.length !== 3) return "";
   return fecha.includes("/") ? `${parts[2]}-${parts[1].padStart(2, "0")}` : `${parts[0]}-${parts[1].padStart(2, "0")}`;
+}
+
+type Loaded<T> = { ok: true; value: T } | { ok: false };
+
+/** Un bloque que falla no debe tumbar el inicio completo. */
+async function load<T>(name: string, task: () => Promise<T>): Promise<Loaded<T>> {
+  try {
+    return { ok: true, value: await task() };
+  } catch (error) {
+    console.error(`[inicio] No se pudo cargar ${name}`, error);
+    return { ok: false };
+  }
+}
+
+function Unavailable({ title }: { title: string }) {
+  return (
+    <Card className="h-full border-dashed border-border/70 bg-card/60 shadow-sm">
+      <CardContent className="flex h-full flex-col justify-center gap-1 p-4 sm:p-5">
+        <h3 className="text-base font-semibold">{title}</h3>
+        <p className="text-xs leading-5 text-muted-foreground">No se pudo cargar ahora. Recarga la página para reintentar.</p>
+      </CardContent>
+    </Card>
+  );
+}
+
+function updatedLabel(iso: string | null): string | null {
+  if (!iso) return null;
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return null;
+  return new Intl.DateTimeFormat("es-CL", { timeZone: "America/Santiago", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }).format(date);
+}
+
+function SectionTitle({ id, children }: { id: string; children: React.ReactNode }) {
+  return <h2 id={id} className="text-lg font-bold tracking-tight">{children}</h2>;
 }
 
 function monthLabel(month: string, locale: string): string {
@@ -110,78 +148,166 @@ function RecentMovement({ fecha, category, description, amount, isIncome }: { fe
 }
 
 export default async function Dashboard() {
-  const [chile, colombia, treasury, loans, portfolio, inmueble, busetas] = await Promise.all([
-    cashLedgerRepository.getCashLedger("chile"),
-    cashLedgerRepository.getCashLedger("colombia"),
-    getTreasuryDashboardSummary(),
-    loansRepository.getLedger(),
-    getPortfolioSnapshot(),
-    realEstateRepository.getOverview(),
-    getBusetaSnapshot(),
+  const [chileR, colombiaR, treasuryR, loansR, portfolioR, inmuebleR, busetasR, alertsR] = await Promise.all([
+    load("Caja Chile", () => cashLedgerRepository.getCashLedger("chile")),
+    load("Caja Colombia", () => cashLedgerRepository.getCashLedger("colombia")),
+    load("Cuadre de Caja", () => getTreasuryDashboardSummary()),
+    load("Préstamos", () => loansRepository.getLedger()),
+    load("Portafolio", () => getPortfolioSnapshot()),
+    load("Inmueble", () => realEstateRepository.getOverview()),
+    load("Busetas", () => getBusetaSnapshot()),
+    load("Alertas", async () => {
+      const settings = await getCajaChileAlertSettings();
+      const [budgets, recurring] = await Promise.all([
+        settings.budgetAlertEnabled ? getCajaChileBudgetOverview({ threshold: settings.budgetThresholdPct / 100, enabled: true }) : Promise.resolve(null),
+        settings.recurringAlertEnabled ? getCajaChileRecurringOverview() : Promise.resolve(null),
+      ]);
+      return { settings, budgets, recurring };
+    }),
   ]);
 
   const chileNow = dateParts("America/Santiago");
   const colombiaNow = dateParts("America/Bogota");
-  const chileMonthTransactions = chile.transactions.filter((transaction) => monthKey(transaction.fecha) === chileNow.monthKey);
-  const colombiaMonthTransactions = colombia.transactions.filter((transaction) => monthKey(transaction.fecha) === colombiaNow.monthKey);
-  const chileMonthIncome = chileMonthTransactions.reduce((sum, transaction) => sum + transaction.ingreso, 0);
-  const chileMonthExpense = chileMonthTransactions.reduce((sum, transaction) => sum + transaction.gasto, 0);
-  const chileMonthBalance = chileMonthIncome - chileMonthExpense;
-  const colombiaMonthIncome = colombiaMonthTransactions.reduce((sum, transaction) => sum + transaction.ingreso, 0);
-  const colombiaMonthExpense = colombiaMonthTransactions.reduce((sum, transaction) => sum + transaction.gasto, 0);
-  const colombiaMonthBalance = colombiaMonthIncome - colombiaMonthExpense;
-  const busetaMonthEntries = busetas.entries.filter((entry) => entry.status === "confirmed" && monthKey(entry.fecha) === colombiaNow.monthKey);
+  const chileYear = Number(chileNow.year);
+  const chileMonth = Number(chileNow.month);
+  const chileDay = Number(chileNow.day);
+  const colombiaYear = Number(colombiaNow.year);
+  const colombiaMonth = Number(colombiaNow.month);
+  const colombiaDay = Number(colombiaNow.day);
+  const chilePrev = previousMonth(chileYear, chileMonth);
+  const colombiaPrev = previousMonth(colombiaYear, colombiaMonth);
+
+  const chile = chileR.ok ? chileR.value : null;
+  const colombia = colombiaR.ok ? colombiaR.value : null;
+  const treasury = treasuryR.ok ? treasuryR.value : null;
+  const loans = loansR.ok ? loansR.value : null;
+  const portfolio = portfolioR.ok ? portfolioR.value : null;
+  const inmueble = inmuebleR.ok ? inmuebleR.value : null;
+  const busetas = busetasR.ok ? busetasR.value : null;
+  const alerts = alertsR.ok ? alertsR.value : null;
+
+  const CUOTA = "Cuota de inmueble";
+  const chileNowMonth = chile ? monthToDate(chile.transactions, chileYear, chileMonth, chileDay) : null;
+  const chilePrevMonth = chile ? monthToDate(chile.transactions, chilePrev.year, chilePrev.month, chileDay) : null;
+  const colombiaNowMonth = colombia ? monthToDate(colombia.transactions, colombiaYear, colombiaMonth, colombiaDay, { excludeCategory: CUOTA }) : null;
+  const colombiaPrevMonth = colombia ? monthToDate(colombia.transactions, colombiaPrev.year, colombiaPrev.month, colombiaDay, { excludeCategory: CUOTA }) : null;
+  const colombiaCuotaPaid = colombia ? sumCategory(colombia.transactions, colombiaYear, colombiaMonth, CUOTA) : 0;
+
+  const busetaMonthEntries = busetas ? busetas.entries.filter((entry) => entry.status === "confirmed" && monthKey(entry.fecha) === colombiaNow.monthKey) : [];
   const busetaMonthNet = busetaMonthEntries.reduce((sum, entry) => sum + entry.netoTotal, 0);
-  const activeLoans = loans.resumen.filter((person) => person.direction === "receivable" && person.saldoPendiente > 0);
-  const topLoan = activeLoans.toSorted((left, right) => right.saldoPendiente - left.saldoPendiente)[0];
-  const recentMovements = chile.transactions.slice(0, 5);
+  const receivable = loans ? loans.resumen.filter((person) => person.direction === "receivable" && person.saldoPendiente > 0) : [];
+  const payable = loans ? loans.resumen.filter((person) => person.direction === "payable" && person.saldoPendiente > 0) : [];
+  const topLoan = receivable.toSorted((left, right) => right.saldoPendiente - left.saldoPendiente)[0];
+  const openPositions = portfolio ? portfolio.positions.filter((position) => position.quantity > 0) : [];
+  const recentMovements = chile ? chile.transactions.slice(0, 5) : [];
+
+  const todayIso = (() => {
+    const today = santiagoToday();
+    return `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}-${String(today.getDate()).padStart(2, "0")}`;
+  })();
+  const dueRecurring = alerts?.recurring ? alerts.recurring.occurrences.filter((item) => item.status === "pending" && item.occurrenceOn <= todayIso) : [];
+  const budgetAlerts = alerts?.budgets?.alerts ?? [];
 
   const attention: Array<{ href: string; icon: typeof FiActivity; title: string; detail: string; tone: Tone }> = [];
-  if (treasury.unpaidPayroll > 0) attention.push({ href: "/cuadre-caja/sueldos", icon: FiUsers, title: "Sueldos pendientes de pago", detail: `${formatCLP(treasury.unpaidPayroll)} devengados reducen el disponible neto.`, tone: "warning" });
-  if (busetas.pendingCount > 0) attention.push({ href: "/busetas", icon: FiTruck, title: "Reportes de Busetas por revisar", detail: `${busetas.pendingCount} reporte${busetas.pendingCount === 1 ? "" : "s"} pendiente${busetas.pendingCount === 1 ? "" : "s"} no entra${busetas.pendingCount === 1 ? "" : "n"} en el resultado.`, tone: "warning" });
+  if (treasury && treasury.duePayroll > 0) attention.push({ href: "/cuadre-caja/sueldos", icon: FiUsers, title: "Sueldos por pagar", detail: `${formatCLP(treasury.duePayroll)} de semanas cuyo sábado de pago ya llegó.`, tone: "warning" });
   if (inmueble?.overdueAmount && inmueble.overdueAmount > 0) attention.push({ href: "/inmueble", icon: FiHome, title: "Cuota de inmueble vencida", detail: `${formatCOP(inmueble.overdueAmount)} requieren seguimiento en Fortezza.`, tone: "negative" });
-  if (chileMonthBalance < 0) attention.push({ href: "/caja-chile", icon: FiArrowDownRight, title: "Caja Chile va en déficit", detail: `${formatCLP(Math.abs(chileMonthBalance))} más de gastos que ingresos en ${monthLabel(chileNow.monthKey, "es-CL")}.`, tone: "negative" });
+  if (budgetAlerts.length > 0) attention.push({ href: "/caja-chile", icon: FiAlertTriangle, title: `${budgetAlerts.length} presupuesto${budgetAlerts.length === 1 ? "" : "s"} cerca del límite`, detail: budgetAlerts.slice(0, 3).map((category) => `${category.name} ${Math.round((category.usage ?? 0) * 100)} %`).join(" · "), tone: budgetAlerts.some((category) => (category.usage ?? 0) >= 1) ? "negative" : "warning" });
+  if (dueRecurring.length > 0) attention.push({ href: "/caja-chile", icon: FiCalendar, title: `${dueRecurring.length} movimiento${dueRecurring.length === 1 ? "" : "s"} recurrente${dueRecurring.length === 1 ? "" : "s"} por registrar`, detail: dueRecurring.slice(0, 3).map((item) => item.description).join(" · "), tone: "warning" });
+  if (busetas && busetas.pendingCount > 0) attention.push({ href: "/busetas", icon: FiTruck, title: "Reportes de Busetas por revisar", detail: `${busetas.pendingCount} reporte${busetas.pendingCount === 1 ? "" : "s"} pendiente${busetas.pendingCount === 1 ? "" : "s"} no entra${busetas.pendingCount === 1 ? "" : "n"} en el resultado.`, tone: "warning" });
+  if (chileNowMonth && (alerts?.settings.deficitAlertEnabled ?? true) && chileNowMonth.balance < 0) attention.push({ href: "/caja-chile", icon: FiArrowDownRight, title: "Caja Chile va en déficit", detail: `${formatCLP(Math.abs(chileNowMonth.balance))} más de gastos que ingresos en ${monthLabel(chileNow.monthKey, "es-CL")}.`, tone: "negative" });
 
-  const headline = attention.length > 0 ? "Hay decisiones pendientes." : chileMonthBalance >= 0 ? "Vas con el control de tu dinero." : "El mes necesita una revisión.";
-  const todayLabel = new Intl.DateTimeFormat("es-CL", { timeZone: "America/Santiago", day: "numeric", month: "long", year: "numeric" }).format(new Date());
+  const failedBlocks = [chileR, colombiaR, treasuryR, loansR, portfolioR, inmuebleR, busetasR, alertsR].filter((block) => !block.ok).length;
+  const todayLabel = new Intl.DateTimeFormat("es-CL", { timeZone: "America/Santiago", weekday: "long", day: "numeric", month: "long", year: "numeric" }).format(new Date());
+  const treasuryUpdated = treasury ? updatedLabel(treasury.lastUpdatedAt) : null;
 
-  const systemDifference = treasury.differenceAgainstSystem;
+  const comparison = (previous: { balance: number } | null, day: number, format: (value: number) => string) =>
+    previous ? `Al día ${day} del mes pasado: ${format(previous.balance)}.` : "";
 
   return (
     <div className="space-y-6 pb-4 sm:space-y-8">
-      <section className="relative overflow-hidden rounded-[1.75rem] bg-slate-950 px-5 py-6 text-white shadow-xl shadow-slate-950/10 sm:px-8 sm:py-7">
-        <div className="pointer-events-none absolute -right-24 -top-28 h-72 w-72 rounded-full bg-emerald-400/15 blur-3xl" />
-        <div className="relative">
-          <p className="text-sm text-slate-300 first-letter:uppercase">{todayLabel}</p>
-          <h1 className="mt-1 text-2xl font-semibold tracking-tight sm:text-3xl">{headline}</h1>
-          <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-300">
-            {attention.length > 0
-              ? `${attention.length} ${attention.length === 1 ? "tema necesita" : "temas necesitan"} tu atención. Abajo ves cada módulo con su moneda.`
-              : "No hay pendientes urgentes. Abajo ves cada módulo con su moneda."}
-          </p>
-        </div>
-      </section>
+      <header>
+        <p className="text-sm text-muted-foreground first-letter:uppercase">{todayLabel}</p>
+        <h1 className="mt-0.5 text-2xl font-semibold tracking-tight sm:text-3xl">Inicio</h1>
+      </header>
 
-      {attention.length > 0 && (
-        <section className="space-y-3" aria-labelledby="attention-title">
-          <h2 id="attention-title" className="text-lg font-bold tracking-tight">Pendientes</h2>
-          <div className="grid gap-3 md:grid-cols-2">{attention.map((item) => <AttentionItem key={item.title} {...item} />)}</div>
-        </section>
+      {failedBlocks > 0 && (
+        <p role="status" className="rounded-xl border border-amber-500/30 bg-amber-500/10 px-4 py-3 text-sm text-amber-800 dark:text-amber-200">
+          {failedBlocks === 1 ? "Una sección no se pudo cargar" : `${failedBlocks} secciones no se pudieron cargar`}; el resto de las cifras sí está al día. Recarga para reintentar.
+        </p>
       )}
 
-      <section className="space-y-3" aria-labelledby="modules-title">
-        <h2 id="modules-title" className="text-lg font-bold tracking-tight">Tus módulos</h2>
-        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-          <ModuleCard href="/caja-chile" icon={FiDollarSign} title="Caja Chile" eyebrow={`Resultado de ${monthLabel(chileNow.monthKey, "es-CL")} · CLP`} value={formatCLP(chileMonthBalance)} detail={`Entró ${formatCLP(chileMonthIncome)} y salió ${formatCLP(chileMonthExpense)}.`} tone={chileMonthBalance >= 0 ? "positive" : "negative"} footer="Ver movimientos" />
-          <ModuleCard href="/cuadre-caja" icon={FiLink} title="Cuadre de Caja" eyebrow="Disponible para prestar hoy · CLP" value={formatCLP(treasury.netLendable)} detail={`Efectivo y bancos ${formatCLP(treasury.immediatelyLendable)}, menos sueldos por pagar ${formatCLP(treasury.unpaidPayroll)}.`} tone={treasury.netLendable >= 0 ? "positive" : "negative"} footer={`${systemDifference >= 0 ? "A favor" : "En contra"} frente a Caja Sistema: ${formatCLP(Math.abs(systemDifference))}`} />
-          <ModuleCard href="/caja-colombia" icon={FiGlobe} title="Caja Colombia" eyebrow="Disponible hoy · COP" value={formatCOP(colombia.availableBalance ?? 0)} detail={`Banco más efectivo. Resultado de ${monthLabel(colombiaNow.monthKey, "es-CO")}: ${formatCOP(colombiaMonthBalance)}.`} tone="neutral" footer="Ver movimientos" />
-          <ModuleCard href="/busetas" icon={FiTruck} title="Busetas" eyebrow={`Ganancia neta de ${monthLabel(colombiaNow.monthKey, "es-CO")} · COP`} value={formatCOP(busetaMonthNet)} detail={`${formatNumber(busetaMonthEntries.length)} ${busetaMonthEntries.length === 1 ? "reporte confirmado" : "reportes confirmados"}${busetas.pendingCount > 0 ? ` · ${formatNumber(busetas.pendingCount)} por revisar` : ""}.`} tone={busetaMonthNet >= 0 ? "positive" : "negative"} footer="Ver reportes" />
-          <ModuleCard href="/portafolio" icon={FiBriefcase} title="Portafolio" eyebrow="Dinero invertido (precio de compra) · USD" value={formatUSD(portfolio.summary.capitalInPositions)} detail={`${portfolio.positions.length} ${portfolio.positions.length === 1 ? "posición abierta" : "posiciones abiertas"} · ganancia ya realizada ${formatUSD(portfolio.summary.realizedGain)}.`} tone="neutral" footer="Ver valor actual" />
-          <ModuleCard href="/inmueble" icon={FiHome} title="Inmueble Fortezza" eyebrow="Cuota inicial pagada · COP" value={`${(inmueble?.progressInitial ?? 0).toFixed(1)}%`} detail={inmueble ? `Pagado ${formatCOP(inmueble.totalPaid)} · falta ${formatCOP(inmueble.remainingInitial)}.` : "Sin proyecto configurado."} tone={inmueble?.overdueAmount ? "negative" : "neutral"} footer={inmueble?.nextInstallment ? `Próxima cuota: ${formatCOP(inmueble.nextInstallment.remainingAmount)}` : "Ver plan de pagos"} />
+      {attention.length > 0 ? (
+        <section className="space-y-3" aria-labelledby="attention-title">
+          <SectionTitle id="attention-title">Pendientes</SectionTitle>
+          <div className="grid gap-3 md:grid-cols-2">{attention.map((item) => <AttentionItem key={item.title} {...item} />)}</div>
+        </section>
+      ) : (
+        <p className="rounded-xl border border-emerald-500/25 bg-emerald-500/10 px-4 py-3 text-sm text-emerald-800 dark:text-emerald-200">No tienes pendientes por ahora.</p>
+      )}
+
+      <section className="space-y-3" aria-labelledby="month-title">
+        <SectionTitle id="month-title">Este mes</SectionTitle>
+        <div className="grid gap-3 sm:grid-cols-2">
+          {chileNowMonth && chilePrevMonth ? (
+            <ModuleCard href="/caja-chile" icon={FiDollarSign} title="Caja Chile" eyebrow={`Resultado de ${monthLabel(chileNow.monthKey, "es-CL")} · CLP`} value={formatCLP(chileNowMonth.balance)} detail={`Entró ${formatCLP(chileNowMonth.income)} y salió ${formatCLP(chileNowMonth.expense)}. ${comparison(chilePrevMonth, chileDay, formatCLP)}`} tone={chileNowMonth.balance >= 0 ? "positive" : "negative"} footer="Ver movimientos" />
+          ) : <Unavailable title="Caja Chile" />}
+          {colombiaNowMonth && colombiaPrevMonth ? (
+            <ModuleCard href="/caja-colombia" icon={FiGlobe} title="Caja Colombia" eyebrow={`Resultado de ${monthLabel(colombiaNow.monthKey, "es-CO")} · COP, sin cuota de inmueble`} value={formatCOP(colombiaNowMonth.balance)} detail={`Entró ${formatCOP(colombiaNowMonth.income)} y salió ${formatCOP(colombiaNowMonth.expense)}. ${comparison(colombiaPrevMonth, colombiaDay, formatCOP)}${colombiaCuotaPaid > 0 ? ` Cuota de inmueble pagada: ${formatCOP(colombiaCuotaPaid)}.` : ""}`} tone={colombiaNowMonth.balance >= 0 ? "positive" : "negative"} footer="Ver movimientos" />
+          ) : <Unavailable title="Caja Colombia" />}
         </div>
       </section>
 
-      <div className="grid gap-4 xl:grid-cols-[1.15fr_.85fr]">
+      <section className="space-y-3" aria-labelledby="available-title">
+        <SectionTitle id="available-title">Disponible hoy</SectionTitle>
+        <div className="grid gap-3 sm:grid-cols-2">
+          {treasury ? (
+            <ModuleCard href="/cuadre-caja" icon={FiLink} title="Cuadre de Caja" eyebrow="Disponible para prestar · CLP" value={formatCLP(treasury.netLendable)} detail={`Efectivo y bancos ${formatCLP(treasury.immediatelyLendable)}, menos sueldos devengados ${formatCLP(treasury.unpaidPayroll)}.`} tone={treasury.netLendable >= 0 ? "positive" : "negative"} footer={treasuryUpdated ? `Saldos actualizados ${treasuryUpdated}` : "Ver cuadre"} />
+          ) : <Unavailable title="Cuadre de Caja" />}
+          {colombia ? (
+            <ModuleCard href="/caja-colombia" icon={FiGlobe} title="Caja Colombia" eyebrow="Disponible hoy · COP" value={colombia.availableBalance === null || colombia.availableBalance === undefined ? "Sin dato" : formatCOP(colombia.availableBalance)} detail={colombia.availableBalance === null || colombia.availableBalance === undefined ? "Esta fuente no entrega el saldo disponible." : "Banco más efectivo."} tone="neutral" footer="Ver movimientos" />
+          ) : <Unavailable title="Caja Colombia" />}
+        </div>
+      </section>
+
+      <section className="space-y-3" aria-labelledby="commitments-title">
+        <SectionTitle id="commitments-title">Cuota y préstamos</SectionTitle>
+        <div className="grid gap-3 sm:grid-cols-2">
+          {inmuebleR.ok ? (
+            inmueble ? (
+              <ModuleCard href="/inmueble" icon={FiHome} title="Inmueble Fortezza" eyebrow="Cuota inicial pagada · COP" value={`${inmueble.progressInitial.toFixed(1)}%`} detail={`Pagado ${formatCOP(inmueble.totalPaid)} · falta ${formatCOP(inmueble.remainingInitial)}.${inmueble.upcoming30Amount > 0 ? ` En los próximos 30 días vencen ${formatCOP(inmueble.upcoming30Amount)}.` : ""}`} tone={inmueble.overdueAmount ? "negative" : "neutral"} footer={inmueble.nextInstallment ? `Próxima cuota: ${formatCOP(inmueble.nextInstallment.remainingAmount)} · vence ${dateLabel(inmueble.nextInstallment.dueOn)}` : "Ver plan de pagos"} />
+            ) : (
+              <ModuleCard href="/inmueble" icon={FiHome} title="Inmueble Fortezza" eyebrow="Cuota inicial · COP" value="Sin datos" detail="No hay un proyecto configurado." footer="Ver plan de pagos" />
+            )
+          ) : <Unavailable title="Inmueble Fortezza" />}
+          {loans ? (
+            <Card className="border-border/70 bg-card/80 shadow-sm">
+              <CardHeader className="border-b border-border/60 pb-4"><CardTitle className="flex items-center gap-2 text-base"><FiUsers aria-hidden="true" className="text-amber-500" size={17} /> Préstamos</CardTitle></CardHeader>
+              <CardContent className="space-y-3 pt-4">
+                <div className="grid grid-cols-2 gap-3">
+                  <div><p className="text-xs text-muted-foreground">Te deben · COP</p><p className="mt-1 font-mono text-lg font-bold">{formatCOP(loans.totalPorCobrar)}</p><p className="mt-0.5 text-xs text-muted-foreground">{receivable.length} persona{receivable.length === 1 ? "" : "s"}</p></div>
+                  <div><p className="text-xs text-muted-foreground">Debes · COP</p><p className="mt-1 font-mono text-lg font-bold">{formatCOP(loans.totalPorPagar)}</p><p className="mt-0.5 text-xs text-muted-foreground">{payable.length} persona{payable.length === 1 ? "" : "s"}</p></div>
+                </div>
+                {topLoan && <div className="flex items-center justify-between gap-3 border-t pt-3 text-sm"><span className="text-muted-foreground">Mayor saldo: <span className="font-medium text-foreground">{topLoan.persona}</span></span><span className="font-mono font-semibold text-amber-700 dark:text-amber-300">{formatCOP(topLoan.saldoPendiente)}</span></div>}
+                <Link href="/prestamos" className="inline-flex min-h-10 items-center gap-1 text-sm font-medium text-primary hover:underline">Ver préstamos <FiChevronRight aria-hidden="true" size={15} /></Link>
+              </CardContent>
+            </Card>
+          ) : <Unavailable title="Préstamos" />}
+        </div>
+      </section>
+
+      <section className="space-y-3" aria-labelledby="business-title">
+        <SectionTitle id="business-title">Negocio e inversiones</SectionTitle>
+        <div className="grid gap-3 sm:grid-cols-2">
+          {busetas ? (
+            <ModuleCard href="/busetas" icon={FiTruck} title="Busetas" eyebrow={`Ganancia neta de ${monthLabel(colombiaNow.monthKey, "es-CO")} · COP`} value={formatCOP(busetaMonthNet)} detail={`${formatNumber(busetaMonthEntries.length)} ${busetaMonthEntries.length === 1 ? "reporte confirmado" : "reportes confirmados"}${busetas.pendingCount > 0 ? ` · ${formatNumber(busetas.pendingCount)} por revisar` : ""}.`} tone={busetaMonthNet >= 0 ? "positive" : "negative"} footer="Ver reportes" />
+          ) : <Unavailable title="Busetas" />}
+          {portfolio ? (
+            <ModuleCard href="/portafolio" icon={FiBriefcase} title="Portafolio" eyebrow="Dinero invertido (precio de compra) · USD" value={formatUSD(portfolio.summary.capitalInPositions)} detail={`${openPositions.length} ${openPositions.length === 1 ? "posición abierta" : "posiciones abiertas"}.`} tone="neutral" footer="Ver valor actual" />
+          ) : <Unavailable title="Portafolio" />}
+        </div>
+      </section>
+
+      {chile && (
         <Card className="border-border/70 bg-card/80 shadow-sm">
           <CardHeader className="border-b border-border/60 pb-4"><CardTitle className="flex items-center gap-2 text-base"><FiCalendar aria-hidden="true" className="text-sky-500" size={17} /> Últimos movimientos de Caja Chile</CardTitle></CardHeader>
           <CardContent className="pt-1">
@@ -189,19 +315,7 @@ export default async function Dashboard() {
             <Link href="/caja-chile" className="mt-3 inline-flex min-h-10 items-center gap-1 text-sm font-medium text-primary hover:underline">Ver Caja Chile completa <FiChevronRight aria-hidden="true" size={15} /></Link>
           </CardContent>
         </Card>
-
-        <Card className="border-border/70 bg-card/80 shadow-sm">
-          <CardHeader className="border-b border-border/60 pb-4"><CardTitle className="flex items-center gap-2 text-base"><FiUsers aria-hidden="true" className="text-amber-500" size={17} /> Préstamos por cobrar</CardTitle></CardHeader>
-          <CardContent className="space-y-4 pt-5">
-            <div className="flex items-start justify-between gap-3"><div><p className="text-xs text-muted-foreground">Total que te deben · COP</p><p className="mt-1 font-mono text-xl font-bold">{formatCOP(loans.totalPorCobrar)}</p><p className="mt-1 text-xs text-muted-foreground">{activeLoans.length} persona{activeLoans.length === 1 ? "" : "s"} con saldo activo</p></div><FiUsers aria-hidden="true" className="text-amber-500" size={18} /></div>
-            <div className="border-t pt-4"><p className="text-xs text-muted-foreground">Mayor saldo pendiente</p>{topLoan ? <div className="mt-2 flex items-center justify-between gap-3"><span className="font-medium">{topLoan.persona}</span><span className="font-mono text-sm font-semibold text-amber-700 dark:text-amber-300">{formatCOP(topLoan.saldoPendiente)}</span></div> : <p className="mt-2 text-sm text-muted-foreground">No hay obligaciones activas.</p>}</div>
-            <Link href="/prestamos" className="inline-flex min-h-10 items-center gap-1 text-sm font-medium text-primary hover:underline">Ver préstamos <FiChevronRight aria-hidden="true" size={15} /></Link>
-          </CardContent>
-        </Card>
-      </div>
-
-      {chile.summary.length > 0 && <section className="space-y-3" aria-labelledby="trend-title"><div><h2 id="trend-title" className="text-lg font-bold tracking-tight">Caja Chile mes a mes</h2><p className="mt-1 text-sm text-muted-foreground">Ingresos y gastos de cada mes en CLP. No es el dinero disponible para prestar.</p></div><DashboardCharts summary={chile.summary} /></section>}
-
+      )}
     </div>
   );
 }
